@@ -6,11 +6,13 @@ import static org.awaitility.Awaitility.await;
 import io.github.khaledx5.incidentassistant.FakeChatModel;
 import io.github.khaledx5.incidentassistant.FakeEmbeddingModel;
 import io.github.khaledx5.incidentassistant.IntegrationTest;
+import io.github.khaledx5.incidentassistant.TopicReader;
 import io.github.khaledx5.incidentassistant.incident.application.AlertPublisher;
 import io.github.khaledx5.incidentassistant.incident.application.IncidentStore;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
+import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
 import io.github.khaledx5.incidentassistant.knowledge.application.DocumentIndexer;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
@@ -19,6 +21,7 @@ import java.time.Duration;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.testcontainers.kafka.KafkaContainer;
 
 /** The path of an alert from Kafka through search and model to a stored diagnosis. */
 @IntegrationTest
@@ -41,6 +44,9 @@ class DiagnosisIT {
     @Autowired
     private FakeChatModel chatModel;
 
+    @Autowired
+    private KafkaContainer broker;
+
     @Test
     void diagnosesAnAlertFromARunbook() {
         givenRunbook("QueueStuck", "Restart the worker.");
@@ -59,6 +65,18 @@ class DiagnosisIT {
     }
 
     @Test
+    void announcesEveryResult() {
+        Incident incident = concludedIncidentFor("ParkingLotFull");
+
+        String message = new TopicReader(broker)
+                .awaitMessage("incidents.diagnosed", incident.id().toString());
+
+        assertThat(message)
+                .contains(
+                        "\"alertName\":\"ParkingLotFull\"", "\"status\":\"NOT_ENOUGH_EVIDENCE\"", "\"diagnosis\":null");
+    }
+
+    @Test
     void refusesToDiagnoseWhatNoRunbookCovers() {
         assertThat(conclusionFor("CoffeeMachineEmpty")).isEqualTo(Conclusion.notEnoughEvidence());
     }
@@ -74,8 +92,12 @@ class DiagnosisIT {
     }
 
     private Conclusion conclusionFor(String alertName) {
+        return concludedIncidentFor(alertName).conclusion();
+    }
+
+    private Incident concludedIncidentFor(String alertName) {
         Alert alert = new Alert("diagnosis-" + alertName, alertName, "orders", null, null, null, Alerts.NOON);
         alerts.publish(alert);
-        return await().atMost(TIMEOUT).until(() -> incidents.open(alert).conclusion(), result -> result != null);
+        return await().atMost(TIMEOUT).until(() -> incidents.open(alert), incident -> incident.conclusion() != null);
     }
 }

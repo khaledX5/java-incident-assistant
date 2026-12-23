@@ -6,5 +6,8 @@ final class IncidentTopics {
     /** Alerts waiting to be diagnosed, keyed by fingerprint. */
     static final String ALERTS = "alerts.fired";
 
+    /** Results of finished diagnoses, keyed by incident id. */
+    static final String DIAGNOSED = "incidents.diagnosed";
+
     private IncidentTopics() {}
 }

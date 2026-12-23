@@ -12,6 +12,7 @@ import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Statement;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -84,6 +85,34 @@ class PostgresIncidentStoreIT {
         Incident second = store.open(Alerts.firing("f1", Alerts.NOON.plusSeconds(3600)));
 
         assertThat(second.id()).isNotEqualTo(first.id());
+    }
+
+    @Test
+    void remembersThatAnIncidentWasAnnounced() {
+        Incident incident = store.open(Alerts.firing("f1"));
+        assertThat(incident.announced()).isFalse();
+
+        store.markAnnounced(incident.id());
+
+        assertThat(store.open(Alerts.firing("f1")).announced()).isTrue();
+    }
+
+    @Test
+    void findsAnIncidentByItsId() {
+        Incident incident = store.open(Alerts.firing("f1"));
+
+        assertThat(store.find(incident.id())).contains(incident);
+        assertThat(store.find(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void listsTheNewestIncidentsFirst() {
+        Incident first = store.open(Alerts.firing("f1"));
+        Incident second = store.open(Alerts.firing("f2"));
+        Incident third = store.open(Alerts.firing("f3"));
+
+        assertThat(store.latest(2)).containsExactly(third, second);
+        assertThat(store.latest(10)).containsExactly(third, second, first);
     }
 
     @Test

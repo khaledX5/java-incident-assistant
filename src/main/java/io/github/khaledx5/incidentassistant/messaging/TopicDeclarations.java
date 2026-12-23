@@ -20,6 +20,11 @@ public class TopicDeclarations {
         return new NewTopics(declare(topic), declare(DeadLetters.topicFor(topic)));
     }
 
+    /** Only the topic, for messages this service sends but does not read. */
+    public NewTopics withoutDeadLetters(String topic) {
+        return new NewTopics(declare(topic));
+    }
+
     private NewTopic declare(String name) {
         return TopicBuilder.name(name)
                 .partitions(settings.partitions())

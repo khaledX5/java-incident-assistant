@@ -13,4 +13,9 @@ class IncidentKafkaConfiguration {
     NewTopics alertTopics(TopicDeclarations topics) {
         return topics.withDeadLetters(IncidentTopics.ALERTS);
     }
+
+    @Bean
+    NewTopics diagnosedTopic(TopicDeclarations topics) {
+        return topics.withoutDeadLetters(IncidentTopics.DIAGNOSED);
+    }
 }

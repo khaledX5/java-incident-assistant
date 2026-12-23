@@ -5,19 +5,13 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.khaledx5.incidentassistant.FakeEmbeddingModel;
 import io.github.khaledx5.incidentassistant.IntegrationTest;
+import io.github.khaledx5.incidentassistant.TopicReader;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
-import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.ProducerConfig;
-import org.apache.kafka.common.TopicPartition;
-import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -114,26 +108,7 @@ class DocumentFailureIT {
                 > 0;
     }
 
-    /** Reads the dead-letter topic from its start until the message with this key shows up. */
     private String deadLetter(String key) {
-        TopicPartition partition = new TopicPartition("knowledge.documents-dlt", PARTITION);
-        Map<String, Object> settings = Map.of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, broker.getBootstrapServers());
-        try (KafkaConsumer<String, byte[]> consumer =
-                new KafkaConsumer<>(settings, new StringDeserializer(), new ByteArrayDeserializer())) {
-            consumer.assign(List.of(partition));
-            consumer.seekToBeginning(List.of(partition));
-            return await().atMost(TIMEOUT)
-                    .pollInSameThread()
-                    .until(() -> valueOf(key, consumer), value -> value != null);
-        }
-    }
-
-    private static String valueOf(String key, KafkaConsumer<String, byte[]> consumer) {
-        for (ConsumerRecord<String, byte[]> message : consumer.poll(Duration.ofMillis(200))) {
-            if (key.equals(message.key())) {
-                return new String(message.value(), StandardCharsets.UTF_8);
-            }
-        }
-        return null;
+        return new TopicReader(broker).awaitMessage("knowledge.documents-dlt", key);
     }
 }

@@ -3,13 +3,12 @@ package io.github.khaledx5.incidentassistant.incident.application;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
-import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Turns alerts into incidents and has them diagnosed.
+ * Turns alerts into incidents and has them diagnosed and announced.
  *
  * <p>An incident that already has a result is left alone. One without, because an earlier try failed, is
  * picked up again by the next repeat of its alert.
@@ -21,20 +20,32 @@ public class AlertHandler {
 
     private final IncidentStore incidents;
     private final Diagnostician diagnostician;
+    private final IncidentAnnouncer announcer;
 
-    AlertHandler(IncidentStore incidents, Diagnostician diagnostician) {
+    AlertHandler(IncidentStore incidents, Diagnostician diagnostician, IncidentAnnouncer announcer) {
         this.incidents = incidents;
         this.diagnostician = diagnostician;
+        this.announcer = announcer;
     }
 
+    /**
+     * Every step is stored before the next one starts. When one fails, the alert is delivered again and
+     * continues there, so a finished diagnosis is never paid for twice.
+     */
     public void handle(Alert alert) {
         Incident incident = incidents.open(alert);
-        if (incident.status() != IncidentStatus.PENDING) {
-            return;
+        Conclusion conclusion = incident.conclusion() == null ? diagnose(incident) : incident.conclusion();
+        if (!incident.announced()) {
+            announcer.announce(incident, conclusion);
+            incidents.markAnnounced(incident.id());
         }
+    }
+
+    private Conclusion diagnose(Incident incident) {
         // Outside any transaction: a model can take a minute, too long to hold a database connection.
-        Conclusion conclusion = diagnostician.diagnose(alert);
+        Conclusion conclusion = diagnostician.diagnose(incident.alert());
         incidents.conclude(incident.id(), conclusion);
         log.info("Incident {} is now {}", incident.id(), conclusion.status());
+        return conclusion;
     }
 }

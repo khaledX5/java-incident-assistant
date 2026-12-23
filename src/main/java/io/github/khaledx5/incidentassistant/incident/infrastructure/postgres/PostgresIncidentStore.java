@@ -11,6 +11,8 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -69,6 +71,30 @@ class PostgresIncidentStore implements IncidentStore {
                 .update();
     }
 
+    @Override
+    public void markAnnounced(UUID incidentId) {
+        jdbc.sql("UPDATE incident SET announced_at = now() WHERE id = :id")
+                .param("id", incidentId)
+                .update();
+    }
+
+    @Override
+    public Optional<Incident> find(UUID incidentId) {
+        return jdbc.sql("SELECT * FROM incident WHERE id = :id")
+                .param("id", incidentId)
+                .query(this::incident)
+                .optional();
+    }
+
+    /** The ids are UUIDs of version 7, which grow with time, so the primary key already has this order. */
+    @Override
+    public List<Incident> latest(int limit) {
+        return jdbc.sql("SELECT * FROM incident ORDER BY id DESC LIMIT :limit")
+                .param("limit", limit)
+                .query(this::incident)
+                .list();
+    }
+
     private Incident incident(ResultSet row, int rowNumber) throws SQLException {
         Alert alert = new Alert(
                 row.getString("fingerprint"),
@@ -82,6 +108,7 @@ class PostgresIncidentStore implements IncidentStore {
                 row.getObject("id", UUID.class),
                 alert,
                 conclusion(IncidentStatus.valueOf(row.getString("status")), row.getString("diagnosis")),
+                row.getObject("announced_at") != null,
                 instant(row, "received_at"));
     }
 

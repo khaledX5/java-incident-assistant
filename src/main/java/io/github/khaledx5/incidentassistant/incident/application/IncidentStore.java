@@ -3,6 +3,8 @@ package io.github.khaledx5.incidentassistant.incident.application;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Keeps incidents. */
@@ -16,4 +18,12 @@ public interface IncidentStore {
 
     /** Records how the diagnosis of an incident ended. */
     void conclude(UUID incidentId, Conclusion conclusion);
+
+    /** Remembers that other systems were told how the diagnosis ended. */
+    void markAnnounced(UUID incidentId);
+
+    Optional<Incident> find(UUID incidentId);
+
+    /** The incidents that arrived last, the newest first. */
+    List<Incident> latest(int limit);
 }
