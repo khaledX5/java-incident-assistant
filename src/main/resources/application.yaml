@@ -1,6 +1,34 @@
 spring:
   application:
     name: incident-assistant
+  datasource:
+    # Matches compose.yaml.
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/incidents}
+    username: ${POSTGRES_USER:incidents}
+    password: ${POSTGRES_PASSWORD:incidents}
+  ai:
+    model:
+      # Runs inside this process: no key, no cost, and no document leaves the machine.
+      embedding: transformers
+    embedding:
+      transformer:
+        cache:
+          # The model (90 MB) is downloaded once, on the first start.
+          directory: ${EMBEDDING_CACHE_DIR:${user.home}/.cache/incident-assistant}
+        onnx:
+          # The library's default follows its main branch. A tag keeps stored and new vectors comparable.
+          model-uri: https://media.githubusercontent.com/media/spring-projects/spring-ai/refs/tags/v2.1.1/models/spring-ai-transformers/src/main/resources/onnx/all-MiniLM-L6-v2/model.onnx
+        tokenizer:
+          uri: classpath:/onnx/all-MiniLM-L6-v2/tokenizer.json
+          options:
+            # The tokenizer file cuts every text at 128 tokens without a word. The model can read 256.
+            "[maxLength]": 256
+            truncation: true
+            padding: true
+
+knowledge:
+  # Most characters in one chunk. Has to stay within what the embedding model reads (256 tokens).
+  max-chunk-size: 700
 
 server:
   shutdown: graceful

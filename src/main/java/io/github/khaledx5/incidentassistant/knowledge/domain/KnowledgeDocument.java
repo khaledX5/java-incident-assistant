@@ -1,5 +1,11 @@
 package io.github.khaledx5.incidentassistant.knowledge.domain;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -29,6 +35,30 @@ public record KnowledgeDocument(String id, DocumentType type, String title, Stri
         requireText(title, "title");
         requireSlug(service, "service");
         requireText(content, "content");
+    }
+
+    /**
+     * Fingerprint of everything that ends up in the search index. Two versions of a document with the
+     * same hash are the same version.
+     */
+    public String contentHash() {
+        MessageDigest digest = sha256();
+        for (String field : List.of(id, type.name(), title, service, content)) {
+            byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
+            // The length keeps ("ab", "c") and ("a", "bc") apart.
+            digest.update(
+                    ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            digest.update(bytes);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("Every Java platform must support SHA-256", ex);
+        }
     }
 
     private static void requireSlug(String value, String field) {

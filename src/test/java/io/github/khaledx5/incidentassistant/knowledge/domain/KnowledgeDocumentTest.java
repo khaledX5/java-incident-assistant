@@ -1,8 +1,10 @@
 package io.github.khaledx5.incidentassistant.knowledge.domain;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
@@ -46,6 +48,25 @@ class KnowledgeDocumentTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> document("checkout", "checkout", "text" + (char) 0))
                 .withMessageContaining("NUL");
+    }
+
+    @Test
+    void hashesEqualVersionsEqually() {
+        assertThat(document("a", "checkout", "text").contentHash())
+                .isEqualTo(document("a", "checkout", "text").contentHash())
+                .matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void hashesChangeWithEveryField() {
+        List<KnowledgeDocument> versions = List.of(
+                new KnowledgeDocument("a", DocumentType.RUNBOOK, "Title", "checkout", "text"),
+                new KnowledgeDocument("b", DocumentType.RUNBOOK, "Title", "checkout", "text"),
+                new KnowledgeDocument("a", DocumentType.POSTMORTEM, "Title", "checkout", "text"),
+                new KnowledgeDocument("a", DocumentType.RUNBOOK, "Titl", "echeckout", "text"),
+                new KnowledgeDocument("a", DocumentType.RUNBOOK, "Title", "checkout", "text."));
+
+        assertThat(versions).extracting(KnowledgeDocument::contentHash).doesNotHaveDuplicates();
     }
 
     private static KnowledgeDocument document(String id, String service, String content) {
