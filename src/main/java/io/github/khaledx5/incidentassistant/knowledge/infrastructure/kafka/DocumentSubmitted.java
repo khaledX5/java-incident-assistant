@@ -10,4 +10,9 @@ record DocumentSubmitted(String id, DocumentType type, String title, String serv
         return new DocumentSubmitted(
                 document.id(), document.type(), document.title(), document.service(), document.content());
     }
+
+    /** @throws IllegalArgumentException when another producer sent something that is not a valid document */
+    KnowledgeDocument toDocument() {
+        return new KnowledgeDocument(id, type, title, service, content);
+    }
 }

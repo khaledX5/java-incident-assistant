@@ -20,6 +20,16 @@ spring:
         max.block.ms: 5000
         delivery.timeout.ms: 10000
         request.timeout.ms: 5000
+    consumer:
+      group-id: incident-assistant
+      # A new consumer group starts from the oldest message, so nothing submitted before it is skipped.
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # A message that cannot be read is handed to the error handler instead of blocking the partition.
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.use.type.headers: false
   ai:
     model:
       # Runs inside this process: no key, no cost, and no document leaves the machine.

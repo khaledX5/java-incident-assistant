@@ -2,12 +2,14 @@ package io.github.khaledx5.incidentassistant.knowledge.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.fail;
 
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import io.github.khaledx5.incidentassistant.knowledge.domain.MarkdownChunker;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class DocumentIndexerTest {
@@ -20,7 +22,18 @@ class DocumentIndexerTest {
             "## Symptoms\nWrites fail.\n## Mitigation\nDelete old partitions.");
 
     private final List<EmbeddedChunk> stored = new ArrayList<>();
-    private final KnowledgeStore store = (document, chunks) -> stored.addAll(chunks);
+    private String storedHash;
+    private final KnowledgeStore store = new KnowledgeStore() {
+        @Override
+        public Optional<String> contentHashOf(String documentId) {
+            return Optional.ofNullable(storedHash);
+        }
+
+        @Override
+        public void replace(KnowledgeDocument document, List<EmbeddedChunk> chunks) {
+            stored.addAll(chunks);
+        }
+    };
 
     @Test
     void embedsEachChunkWithItsTitleAndSection() {
@@ -43,6 +56,24 @@ class DocumentIndexerTest {
                 .extracting(chunk -> (int) chunk.embedding()[0])
                 .containsExactly(
                         embeddedTexts.get(0).length(), embeddedTexts.get(1).length());
+    }
+
+    @Test
+    void skipsAVersionThatIsAlreadyStored() {
+        storedHash = DOCUMENT.contentHash();
+
+        indexer(texts -> fail("nothing should be embedded")).index(DOCUMENT);
+
+        assertThat(stored).isEmpty();
+    }
+
+    @Test
+    void indexesAChangedVersion() {
+        storedHash = "the hash of an older version";
+
+        indexer(texts -> texts.stream().map(text -> new float[] {1}).toList()).index(DOCUMENT);
+
+        assertThat(stored).hasSize(2);
     }
 
     @Test

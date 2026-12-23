@@ -50,6 +50,16 @@ class PostgresKnowledgeStoreIT {
     }
 
     @Test
+    void remembersTheHashOfTheStoredVersion() {
+        assertThat(store.contentHashOf("database-full")).isEmpty();
+
+        store.replace(document("First"), List.of());
+
+        assertThat(store.contentHashOf("database-full"))
+                .contains(document("First").contentHash());
+    }
+
+    @Test
     void findsTheClosestChunkByVector() {
         store.replace(document("First"), List.of(chunk(0, "one", 0), chunk(1, "two", 1)));
 

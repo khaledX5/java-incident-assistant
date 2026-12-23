@@ -9,7 +9,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/** Makes a document searchable: splits it, embeds every chunk and stores the result. */
+/**
+ * Makes a document searchable: splits it, embeds every chunk and stores the result.
+ *
+ * <p>A version that is already stored is skipped, so handling the same message twice is safe and
+ * sending every runbook again after a small edit only costs the edited one.
+ */
 @Service
 public class DocumentIndexer {
 
@@ -26,6 +31,12 @@ public class DocumentIndexer {
     }
 
     public void index(KnowledgeDocument document) {
+        if (store.contentHashOf(document.id())
+                .filter(document.contentHash()::equals)
+                .isPresent()) {
+            log.info("Document {} has not changed, nothing to index", document.id());
+            return;
+        }
         List<Chunk> chunks = chunker.chunk(document.content());
         // Embedding is the slow part, so it is finished before the store opens a transaction.
         List<float[]> embeddings = embedder.embed(

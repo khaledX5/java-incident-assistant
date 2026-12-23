@@ -6,6 +6,7 @@ import io.github.khaledx5.incidentassistant.knowledge.domain.Chunk;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +35,14 @@ class PostgresKnowledgeStore implements KnowledgeStore {
 
     PostgresKnowledgeStore(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    @Override
+    public Optional<String> contentHashOf(String documentId) {
+        return jdbc
+                .queryForList("SELECT content_hash FROM knowledge_document WHERE id = ?", String.class, documentId)
+                .stream()
+                .findFirst();
     }
 
     @Override
