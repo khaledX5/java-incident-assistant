@@ -54,6 +54,14 @@ knowledge:
   # Most characters in one chunk. Has to stay within what the embedding model reads (256 tokens).
   max-chunk-size: 700
 
+incident:
+  evidence:
+    # Most passages to base a diagnosis on.
+    passages: 5
+    # How similar the closest passage has to be to the alert, otherwise the answer is "not enough evidence".
+    # In the evaluation the sample alerts with a runbook reach 0.50 or more and the others 0.40 at most.
+    min-similarity: 0.45
+
 messaging:
   # How long to wait for the broker to confirm a message.
   send-timeout: 5s

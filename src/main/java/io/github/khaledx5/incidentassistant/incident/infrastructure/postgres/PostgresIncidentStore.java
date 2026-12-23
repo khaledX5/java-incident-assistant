@@ -53,6 +53,14 @@ class PostgresIncidentStore implements IncidentStore {
                 .single();
     }
 
+    @Override
+    public void conclude(UUID incidentId, IncidentStatus result) {
+        jdbc.sql("UPDATE incident SET status = :status WHERE id = :id")
+                .param("status", result.name())
+                .param("id", incidentId)
+                .update();
+    }
+
     private static Incident incident(ResultSet row, int rowNumber) throws SQLException {
         Alert alert = new Alert(
                 row.getString("fingerprint"),

@@ -82,7 +82,8 @@ class PostgresChunkSearchIT {
         store("checkout-db", "checkout", chunk(0, "SQLSTATE 53100 means the disk is full.", 1, 0));
         store("gateway-tls", "gateway", chunk(0, "Renew the certificate.", 0, 1));
 
-        assertThat(search.byWords("checkout-7f9 failed at 03:12 with SQLSTATE 53100 (attempt 3)", ANY_SERVICE, 10))
+        assertThat(search.byWords(
+                        "checkout-7f9 failed at 03:12 with SQLSTATE 53100 (attempt 3)", vector(1, 0), ANY_SERVICE, 10))
                 .extracting(FoundChunk::text)
                 .containsExactly("SQLSTATE 53100 means the disk is full.");
     }
@@ -95,7 +96,7 @@ class PostgresChunkSearchIT {
                 chunk(0, "The disk is slow.", 1, 0),
                 chunk(1, "The disk is full of old WAL segments.", 1, 0));
 
-        assertThat(search.byWords("disk full WAL", ANY_SERVICE, 10))
+        assertThat(search.byWords("disk full WAL", vector(1, 0), ANY_SERVICE, 10))
                 .extracting(FoundChunk::text)
                 .containsExactly("The disk is full of old WAL segments.", "The disk is slow.");
     }
@@ -104,8 +105,8 @@ class PostgresChunkSearchIT {
     void alsoFindsTheWordsOfTheTitleAndTheSection() {
         store("checkout-db", "checkout", chunk(0, "Restart it.", 1, 0));
 
-        assertThat(search.byWords("title", ANY_SERVICE, 10)).hasSize(1);
-        assertThat(search.byWords("mitigations", ANY_SERVICE, 10)).hasSize(1);
+        assertThat(search.byWords("title", vector(1, 0), ANY_SERVICE, 10)).hasSize(1);
+        assertThat(search.byWords("mitigations", vector(1, 0), ANY_SERVICE, 10)).hasSize(1);
     }
 
     @Test
@@ -113,10 +114,23 @@ class PostgresChunkSearchIT {
         store("checkout-db", "checkout", chunk(0, "disk one", 1, 0), chunk(1, "disk two", 1, 0));
         store("gateway-tls", "gateway", chunk(0, "disk three", 0, 1));
 
-        assertThat(search.byWords("disk", Optional.of("gateway"), 10))
+        assertThat(search.byWords("disk", vector(1, 0), Optional.of("gateway"), 10))
                 .extracting(FoundChunk::text)
                 .containsExactly("disk three");
-        assertThat(search.byWords("disk", ANY_SERVICE, 2)).hasSize(2);
+        assertThat(search.byWords("disk", vector(1, 0), ANY_SERVICE, 2)).hasSize(2);
+    }
+
+    @Test
+    void tellsHowSimilarAChunkIsNoMatterHowItWasFound() {
+        store("checkout-db", "checkout", chunk(0, "disk", 1, 1));
+
+        double similarity = Math.sqrt(0.5);
+        assertThat(search.byMeaning(vector(1, 0), ANY_SERVICE, 1).getFirst().similarity())
+                .isCloseTo(similarity, within(1e-6));
+        assertThat(search.byWords("disk", vector(1, 0), ANY_SERVICE, 1)
+                        .getFirst()
+                        .similarity())
+                .isCloseTo(similarity, within(1e-6));
     }
 
     /** None of these may reach PostgreSQL as search operators. */
@@ -125,7 +139,7 @@ class PostgresChunkSearchIT {
     void survivesTextWithoutUsefulWords(String text) {
         store("checkout-db", "checkout", chunk(0, "Restart it.", 1, 0));
 
-        assertThat(search.byWords(text, ANY_SERVICE, 10)).isEmpty();
+        assertThat(search.byWords(text, vector(1, 0), ANY_SERVICE, 10)).isEmpty();
     }
 
     private void store(String id, String service, EmbeddedChunk... chunks) {

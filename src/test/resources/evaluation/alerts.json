@@ -1,0 +1,22 @@
+[
+  {"name": "PostgresDiskAlmostFull", "service": "checkout", "summary": "Data volume of the orders database is 97% full", "description": "Writes fail with SQLSTATE 53100", "expected": "postgres-disk-full"},
+  {"name": "PostgresTooManyConnections", "service": "checkout", "summary": "Database refuses new clients", "description": "FATAL: sorry, too many clients already", "expected": "postgres-connections-exhausted"},
+  {"name": "CheckoutHikariPoolTimeout", "service": "checkout", "summary": "Checkout requests time out waiting for a connection", "description": "HikariPool-1 - Connection is not available, request timed out after 30000ms", "expected": "hikari-pool-timeout"},
+  {"name": "KafkaConsumerLagHigh", "service": "orders", "summary": "Consumer group order-service is far behind", "description": "Lag has grown to 52000 messages and keeps rising", "expected": "kafka-consumer-lag"},
+  {"name": "KafkaGroupRebalancing", "service": "orders", "summary": "Consumer group rebalances every minute", "description": "CommitFailedException in the log of order-service", "expected": "kafka-rebalance-loop"},
+  {"name": "KafkaUnderReplicatedPartitions", "service": "kafka", "summary": "Partitions are missing replicas", "description": "3 partitions have fewer in-sync replicas than required", "expected": "kafka-under-replicated"},
+  {"name": "GatewayCertificateExpired", "service": "gateway", "summary": "Clients cannot connect to the API", "description": "TLS handshake fails because the certificate has expired", "expected": "gateway-tls-expired"},
+  {"name": "GatewayBadGatewayRate", "service": "gateway", "summary": "5% of requests answer 502", "description": "The errors began with the latest release", "expected": "gateway-502-after-deploy"},
+  {"name": "PodOOMKilled", "service": "catalog", "summary": "Pod catalog-5d8f was killed", "description": "Container exited with code 137", "expected": "jvm-out-of-memory"},
+  {"name": "JvmGcPauseLong", "service": "catalog", "summary": "Requests stall for several seconds", "description": "Garbage collection paused the service for 4.2 s", "expected": "jvm-long-gc-pauses"},
+  {"name": "RedisEvictedKeys", "service": "sessions", "summary": "Redis is evicting keys", "description": "Users report being signed out", "expected": "redis-evictions"},
+  {"name": "CardPaymentFailureRate", "service": "payments", "summary": "40% of card payments fail", "description": "The provider answers with PSP-4010", "expected": "payment-provider-down"},
+  {"name": "ElasticsearchClusterRed", "service": "search", "summary": "Elasticsearch cluster status is red", "description": "Two primary shards are unassigned", "expected": null},
+  {"name": "RabbitMQQueueNotDraining", "service": "notifications", "summary": "Queue email.outbound keeps growing", "description": "No acknowledgements in the last 10 minutes", "expected": null},
+  {"name": "OfficePrinterOffline", "service": "facilities", "summary": "The printer on the second floor is offline", "description": "No answer to ping for 15 minutes", "expected": null},
+  {"name": "BackupJobFailed", "service": "backup", "summary": "Nightly backup to the storage bucket failed", "description": "AccessDenied when uploading the archive", "expected": null},
+  {"name": "NodeClockSkew", "service": "platform", "summary": "Clock of node worker-3 is wrong", "description": "Offset to the NTP server is 4 seconds", "expected": null},
+  {"name": "SmtpBounceRateHigh", "service": "notifications", "summary": "Many emails bounce", "description": "The mailbox provider rejects our messages as spam", "expected": null},
+  {"name": "BuildQueueLong", "service": "ci", "summary": "Builds wait more than 30 minutes", "description": "All runners are busy", "expected": null},
+  {"name": "DataCenterTemperatureHigh", "service": "facilities", "summary": "Temperature in rack 4 is 34 degrees", "description": "The cooling unit reports a fan failure", "expected": null}
+]

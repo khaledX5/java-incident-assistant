@@ -20,6 +20,7 @@ class PostgresChunkSearch implements ChunkSearch {
 
     private static final String BY_MEANING = """
             SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   1 - (c.embedding <=> :embedding::vector) AS similarity,
                    1 - (c.embedding <=> :embedding::vector) AS score
             FROM knowledge_chunk c
             JOIN knowledge_document d ON d.id = c.document_id
@@ -34,6 +35,7 @@ class PostgresChunkSearch implements ChunkSearch {
                 SELECT replace(plainto_tsquery('english', :text)::text, ' & ', ' | ')::tsquery AS words
             )
             SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   1 - (c.embedding <=> :embedding::vector) AS similarity,
                    ts_rank(c.words, query.words) AS score
             FROM query
             JOIN knowledge_chunk c ON c.words @@ query.words
@@ -60,9 +62,10 @@ class PostgresChunkSearch implements ChunkSearch {
     }
 
     @Override
-    public List<FoundChunk> byWords(String text, Optional<String> service, int limit) {
+    public List<FoundChunk> byWords(String text, float[] embedding, Optional<String> service, int limit) {
         return jdbc.sql(BY_WORDS)
                 .param("text", text)
+                .param("embedding", Arrays.toString(embedding))
                 .param("service", service.orElse(null))
                 .param("limit", limit)
                 .query(FoundChunk.class)

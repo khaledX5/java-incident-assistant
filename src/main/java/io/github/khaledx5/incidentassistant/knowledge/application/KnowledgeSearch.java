@@ -35,7 +35,7 @@ public class KnowledgeSearch {
         int candidates = Math.max(MIN_CANDIDATES, query.limit());
         List<FoundChunk> byMeaning = chunks.byMeaning(embedding, query.service(), candidates);
         List<FoundChunk> byWords = query.exactTokens()
-                .map(tokens -> chunks.byWords(tokens, query.service(), candidates))
+                .map(tokens -> chunks.byWords(tokens, embedding, query.service(), candidates))
                 .orElse(List.of());
         return ReciprocalRankFusion.fuse(List.of(byMeaning, byWords)).stream()
                 .limit(query.limit())

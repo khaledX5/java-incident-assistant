@@ -48,6 +48,15 @@ class PostgresIncidentStoreIT {
     }
 
     @Test
+    void remembersTheResultWhenTheAlertIsRepeated() {
+        Incident incident = store.open(Alerts.firing("f1"));
+
+        store.conclude(incident.id(), IncidentStatus.NOT_ENOUGH_EVIDENCE);
+
+        assertThat(store.open(Alerts.firing("f1")).status()).isEqualTo(IncidentStatus.NOT_ENOUGH_EVIDENCE);
+    }
+
+    @Test
     void opensANewIncidentWhenTheProblemComesBack() {
         Incident first = store.open(Alerts.firing("f1"));
 

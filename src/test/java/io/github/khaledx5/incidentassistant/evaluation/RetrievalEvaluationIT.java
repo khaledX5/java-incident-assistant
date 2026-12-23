@@ -87,7 +87,7 @@ class RetrievalEvaluationIT {
     }
 
     private List<FoundChunk> byWords(String question) {
-        return chunks.byWords(question, Optional.empty(), DEPTH);
+        return chunks.byWords(question, embedder.embed(List.of(question)).getFirst(), Optional.empty(), DEPTH);
     }
 
     private List<FoundChunk> byBoth(String question) {

@@ -28,7 +28,7 @@ class KnowledgeSearchTest {
     void mergesBothSearchesAndKeepsTheBest() {
         given(embedder.embed(List.of(QUESTION))).willReturn(List.of(EMBEDDING));
         given(chunks.byMeaning(EMBEDDING, SERVICE, 20)).willReturn(List.of(chunk(1), chunk(2)));
-        given(chunks.byWords("SQLSTATE 53100", SERVICE, 20)).willReturn(List.of(chunk(3), chunk(2)));
+        given(chunks.byWords("SQLSTATE 53100", EMBEDDING, SERVICE, 20)).willReturn(List.of(chunk(3), chunk(2)));
 
         assertThat(search.search(new SearchQuery(QUESTION, SERVICE, 2)))
                 .extracting(FoundChunk::id)
@@ -42,7 +42,7 @@ class KnowledgeSearchTest {
         search.search(new SearchQuery(QUESTION, SERVICE, 50));
 
         verify(chunks).byMeaning(EMBEDDING, SERVICE, 50);
-        verify(chunks).byWords("SQLSTATE 53100", SERVICE, 50);
+        verify(chunks).byWords("SQLSTATE 53100", EMBEDDING, SERVICE, 50);
     }
 
     @Test
@@ -53,10 +53,10 @@ class KnowledgeSearchTest {
         assertThat(search.search(new SearchQuery("orders fail", SERVICE, 5)))
                 .extracting(FoundChunk::id)
                 .containsExactly(1L);
-        verify(chunks, never()).byWords(any(), any(), anyInt());
+        verify(chunks, never()).byWords(any(), any(), any(), anyInt());
     }
 
     private static FoundChunk chunk(long id) {
-        return new FoundChunk(id, "database-full", "Database is full", "Fix", "text " + id, 0.5);
+        return new FoundChunk(id, "database-full", "Database is full", "Fix", "text " + id, 0.5, 0.5);
     }
 }

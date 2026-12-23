@@ -31,6 +31,6 @@ class ReciprocalRankFusionTest {
     }
 
     private static FoundChunk chunk(long id) {
-        return new FoundChunk(id, "document", "Title", "Section", "text " + id, 0.5);
+        return new FoundChunk(id, "document", "Title", "Section", "text " + id, 0.5, 0.5);
     }
 }

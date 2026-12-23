@@ -10,7 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The sample runbooks, postmortems and questions in {@code src/test/resources/evaluation}. */
+/** The sample runbooks, postmortems, questions and alerts in {@code src/test/resources/evaluation}. */
 final class EvaluationData {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -25,6 +25,10 @@ final class EvaluationData {
 
     static List<Question> questions() {
         return List.of(JSON.readValue(read("questions.json"), Question[].class));
+    }
+
+    static List<LabelledAlert> alerts() {
+        return List.of(JSON.readValue(read("alerts.json"), LabelledAlert[].class));
     }
 
     private static String read(String name) {
