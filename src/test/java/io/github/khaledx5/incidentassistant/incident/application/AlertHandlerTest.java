@@ -31,8 +31,10 @@ class AlertHandlerTest {
 
     @Test
     void storesTheResultBeforeItIsAnnounced() {
-        Incident incident = givenIncident(null, false);
+        givenIncident(null, false);
         given(diagnostician.diagnose(ALERT)).willReturn(RESULT);
+        Incident incident = new Incident(ID, ALERT, RESULT, false, Alerts.NOON);
+        given(incidents.conclude(ID, RESULT)).willReturn(incident);
 
         handler.handle(ALERT);
 
@@ -40,6 +42,18 @@ class AlertHandlerTest {
         inOrder.verify(incidents).conclude(ID, RESULT);
         inOrder.verify(announcer).announce(incident, RESULT);
         inOrder.verify(incidents).markAnnounced(ID);
+    }
+
+    @Test
+    void announcesTheResultOfAnotherConsumerThatWasFaster() {
+        givenIncident(null, false);
+        given(diagnostician.diagnose(ALERT)).willReturn(RESULT);
+        Incident stored = new Incident(ID, ALERT, Conclusion.answerRejected(), false, Alerts.NOON);
+        given(incidents.conclude(ID, RESULT)).willReturn(stored);
+
+        handler.handle(ALERT);
+
+        verify(announcer).announce(stored, Conclusion.answerRejected());
     }
 
     @Test

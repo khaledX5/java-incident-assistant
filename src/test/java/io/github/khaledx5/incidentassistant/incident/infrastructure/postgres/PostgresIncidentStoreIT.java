@@ -66,6 +66,16 @@ class PostgresIncidentStoreIT {
     }
 
     @Test
+    void keepsTheFirstResult() {
+        Incident incident = store.open(Alerts.firing("f1"));
+        store.conclude(incident.id(), Conclusion.notEnoughEvidence());
+
+        Incident second = store.conclude(incident.id(), Conclusion.answerRejected());
+
+        assertThat(second.conclusion()).isEqualTo(Conclusion.notEnoughEvidence());
+    }
+
+    @Test
     void keepsADiagnosisWithItsCitations() {
         Citation citation = new Citation("kafka-lag", "Kafka lag", "Lag > Fix");
         Conclusion conclusion = Conclusion.diagnosed(new Diagnosis(

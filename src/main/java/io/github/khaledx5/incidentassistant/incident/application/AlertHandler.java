@@ -33,19 +33,19 @@ public class AlertHandler {
      * continues there, so a finished diagnosis is never paid for twice.
      */
     public void handle(Alert alert) {
-        Incident incident = incidents.open(alert);
-        Conclusion conclusion = incident.conclusion() == null ? diagnose(incident) : incident.conclusion();
+        Incident opened = incidents.open(alert);
+        Incident incident = opened.conclusion() == null ? diagnose(opened) : opened;
         if (!incident.announced()) {
-            announcer.announce(incident, conclusion);
+            announcer.announce(incident, incident.conclusion());
             incidents.markAnnounced(incident.id());
         }
     }
 
-    private Conclusion diagnose(Incident incident) {
+    private Incident diagnose(Incident incident) {
         // Outside any transaction: a model can take a minute, too long to hold a database connection.
         Conclusion conclusion = diagnostician.diagnose(incident.alert());
-        incidents.conclude(incident.id(), conclusion);
-        log.info("Incident {} is now {}", incident.id(), conclusion.status());
-        return conclusion;
+        Incident concluded = incidents.conclude(incident.id(), conclusion);
+        log.info("Incident {} is now {}", concluded.id(), concluded.status());
+        return concluded;
     }
 }

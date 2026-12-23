@@ -16,8 +16,13 @@ public interface IncidentStore {
      */
     Incident open(Alert alert);
 
-    /** Records how the diagnosis of an incident ended. */
-    void conclude(UUID incidentId, Conclusion conclusion);
+    /**
+     * Stores how the diagnosis ended, unless there is a result already: Kafka can hand an alert to a second
+     * consumer while the first one is still waiting for the model.
+     *
+     * @return the incident with the result that counts
+     */
+    Incident conclude(UUID incidentId, Conclusion conclusion);
 
     /** Remembers that other systems were told how the diagnosis ended. */
     void markAnnounced(UUID incidentId);

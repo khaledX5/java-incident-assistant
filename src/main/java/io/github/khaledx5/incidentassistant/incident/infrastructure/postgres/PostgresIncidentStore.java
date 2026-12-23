@@ -32,6 +32,11 @@ class PostgresIncidentStore implements IncidentStore {
     private static final String BY_ALERT =
             "SELECT * FROM incident WHERE fingerprint = :fingerprint AND starts_at = :startsAt";
 
+    private static final String CONCLUDE = """
+            UPDATE incident SET status = :status, diagnosis = :diagnosis::jsonb
+            WHERE id = :id AND status = :pending
+            """;
+
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
@@ -61,14 +66,16 @@ class PostgresIncidentStore implements IncidentStore {
     }
 
     @Override
-    public void conclude(UUID incidentId, Conclusion conclusion) {
-        jdbc.sql("UPDATE incident SET status = :status, diagnosis = :diagnosis::jsonb WHERE id = :id")
+    public Incident conclude(UUID incidentId, Conclusion conclusion) {
+        jdbc.sql(CONCLUDE)
+                .param("pending", IncidentStatus.PENDING.name())
                 .param("status", conclusion.status().name())
                 .param(
                         "diagnosis",
                         conclusion.diagnosis() == null ? null : json.writeValueAsString(conclusion.diagnosis()))
                 .param("id", incidentId)
                 .update();
+        return find(incidentId).orElseThrow();
     }
 
     @Override
