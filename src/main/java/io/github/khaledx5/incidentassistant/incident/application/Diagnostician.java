@@ -5,6 +5,7 @@ import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
 import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import io.github.khaledx5.incidentassistant.incident.domain.EvidenceGate;
+import io.github.khaledx5.incidentassistant.incident.domain.InvalidCitationException;
 import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
 import java.util.List;
 import org.slf4j.Logger;
@@ -35,7 +36,7 @@ class Diagnostician {
         }
         try {
             return conclude(model.explain(alert, evidence), evidence);
-        } catch (UnusableAnswerException ex) {
+        } catch (UnusableAnswerException | InvalidCitationException ex) {
             log.warn("Rejected the answer of the model for alert {}", alert.fingerprint(), ex);
             return Conclusion.answerRejected();
         }

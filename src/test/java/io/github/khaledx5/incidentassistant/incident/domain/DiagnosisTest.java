@@ -1,12 +1,15 @@
 package io.github.khaledx5.incidentassistant.incident.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Statement;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DiagnosisTest {
 
@@ -31,6 +34,29 @@ class DiagnosisTest {
                 .containsExactly(
                         new Statement("Add consumers.", List.of(fix)),
                         new Statement("Watch the lag.", List.of(symptoms, fix)));
+    }
+
+    @Test
+    void refusesAClaimWithoutASource() {
+        assertInvalid(new Claim("Too few consumers.", List.of()), "No source given for: Too few consumers.");
+        assertInvalid(new Claim("Too few consumers.", null), "No source given");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4, Integer.MAX_VALUE})
+    void refusesASourceTheModelWasNotGiven(int number) {
+        assertInvalid(new Claim("Too few consumers.", List.of(1, number)), "Source " + number + " does not exist");
+    }
+
+    private static void assertInvalid(Claim claim, String reason) {
+        Claim valid = new Claim("Lag grows.", List.of(1));
+
+        assertThatExceptionOfType(InvalidCitationException.class)
+                .isThrownBy(() -> Diagnosis.of(new ModelAnswer.Explanation(claim, List.of(valid)), EVIDENCE))
+                .withMessageContaining(reason);
+        assertThatExceptionOfType(InvalidCitationException.class)
+                .isThrownBy(() -> Diagnosis.of(new ModelAnswer.Explanation(valid, List.of(valid, claim)), EVIDENCE))
+                .withMessageContaining(reason);
     }
 
     @Test

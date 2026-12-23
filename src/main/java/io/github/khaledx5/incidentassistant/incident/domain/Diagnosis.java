@@ -1,7 +1,6 @@
 package io.github.khaledx5.incidentassistant.incident.domain;
 
 import java.util.List;
-import java.util.stream.IntStream;
 
 /**
  * The likely cause of an incident and what to do about it. Stored as JSON, so renaming a part of it
@@ -15,7 +14,14 @@ public record Diagnosis(Statement cause, List<Statement> nextSteps) {
         nextSteps = List.copyOf(nextSteps);
     }
 
-    /** Replaces the numbers of the sources by the passages they stand for. */
+    /**
+     * Replaces the numbers of the sources by the passages they stand for.
+     *
+     * <p>This proves that a source exists, not that it says what the claim says. One wrong number is enough
+     * to refuse the whole explanation: whoever invents one source cannot be trusted with the others.
+     *
+     * @throws InvalidCitationException when a claim has no source or one that is not in the evidence
+     */
     public static Diagnosis of(ModelAnswer.Explanation explanation, List<Evidence> evidence) {
         return new Diagnosis(
                 Statement.of(explanation.cause(), evidence),
@@ -32,12 +38,23 @@ public record Diagnosis(Statement cause, List<Statement> nextSteps) {
         }
 
         private static Statement of(Claim claim, List<Evidence> evidence) {
-            List<Citation> citations = IntStream.rangeClosed(1, evidence.size())
-                    .filter(claim.sources()::contains)
-                    .mapToObj(number -> Citation.of(evidence.get(number - 1)))
+            if (claim.sources().isEmpty()) {
+                throw new InvalidCitationException("No source given for: " + claim.text());
+            }
+            List<Citation> citations = claim.sources().stream()
+                    .sorted()
+                    .map(number -> Citation.of(passage(number, evidence)))
                     .distinct()
                     .toList();
             return new Statement(claim.text(), citations);
+        }
+
+        private static Evidence passage(int number, List<Evidence> evidence) {
+            if (number < 1 || number > evidence.size()) {
+                throw new InvalidCitationException(
+                        "Source " + number + " does not exist, there are " + evidence.size());
+            }
+            return evidence.get(number - 1);
         }
     }
 

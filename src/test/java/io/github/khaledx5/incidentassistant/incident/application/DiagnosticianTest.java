@@ -62,6 +62,14 @@ class DiagnosticianTest {
     }
 
     @Test
+    void rejectsAnAnswerThatCitesASourceItWasNotGiven() {
+        given(evidenceSearch.findFor(ALERT)).willReturn(GOOD_EVIDENCE);
+        given(model.explain(ALERT, GOOD_EVIDENCE)).willReturn(explanationFrom(1, 2));
+
+        assertThat(diagnostician.diagnose(ALERT)).isEqualTo(Conclusion.answerRejected());
+    }
+
+    @Test
     void failsWhenTheModelCannotBeAsked() {
         given(evidenceSearch.findFor(ALERT)).willReturn(GOOD_EVIDENCE);
         given(model.explain(ALERT, GOOD_EVIDENCE)).willThrow(new IllegalStateException("model is down"));
