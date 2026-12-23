@@ -27,7 +27,8 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Asks the 30 labelled questions with the real embedding model and a real PostgreSQL, and writes the
- * scores of each kind of search to {@code target/retrieval-evaluation.md}. Kafka is not needed.
+ * scores of each kind of search to {@code target/retrieval-evaluation.md}. Fails when hybrid search gets
+ * worse than its limits, or worse than searching by meaning alone. Kafka is not needed.
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
@@ -37,6 +38,14 @@ class RetrievalEvaluationIT {
 
     private static final Path REPORT = Path.of("target", "retrieval-evaluation.md");
     private static final int DEPTH = 10;
+
+    /**
+     * Hybrid search scored 0.90 and 0.81 when these were set. One of the 25 questions is worth 0.04, so
+     * there is room for one of them to slip but not for two. Raise the limits when the search improves.
+     */
+    private static final double MIN_RECALL = 0.85;
+
+    private static final double MIN_MEAN_RECIPROCAL_RANK = 0.75;
 
     @Autowired
     private DocumentIndexer indexer;
@@ -51,7 +60,7 @@ class RetrievalEvaluationIT {
     private KnowledgeSearch hybrid;
 
     @Test
-    void measuresEverySearchMode() throws IOException {
+    void hybridSearchKeepsItsQuality() throws IOException {
         EvaluationData.documents().forEach(indexer::index);
 
         Map<String, List<Result>> resultsByMode = new LinkedHashMap<>();
@@ -60,8 +69,16 @@ class RetrievalEvaluationIT {
         resultsByMode.put("Hybrid", ask(this::byBoth));
 
         Files.writeString(REPORT, report(resultsByMode));
-        assertThat(resultsByMode.values())
-                .allSatisfy(results -> assertThat(results).hasSize(25));
+        RetrievalScore hybridScore = score(resultsByMode.get("Hybrid"));
+        RetrievalScore meaningScore = score(resultsByMode.get("Meaning only"));
+        assertThat(hybridScore.recall())
+                .as("recall@5 of hybrid search")
+                .isGreaterThanOrEqualTo(MIN_RECALL)
+                .isGreaterThanOrEqualTo(meaningScore.recall());
+        assertThat(hybridScore.meanReciprocalRank())
+                .as("MRR@10 of hybrid search")
+                .isGreaterThanOrEqualTo(MIN_MEAN_RECIPROCAL_RANK)
+                .isGreaterThanOrEqualTo(meaningScore.meanReciprocalRank());
     }
 
     private List<FoundChunk> byMeaning(String question) {
