@@ -8,7 +8,6 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaOperations;
@@ -26,7 +25,6 @@ import org.springframework.util.backoff.ExponentialBackOff;
  * back. The price is that a failing message holds up its partition for the length of the retries.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MessagingProperties.class)
 class KafkaErrorHandlingConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaErrorHandlingConfiguration.class);

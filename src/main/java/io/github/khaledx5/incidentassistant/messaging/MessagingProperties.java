@@ -4,9 +4,26 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** How every Kafka listener of the application treats a message it cannot handle. */
+/**
+ * Kafka settings every module shares.
+ *
+ * @param sendTimeout how long to wait for the broker to confirm a message
+ * @param topics size of the declared topics
+ * @param retry how every listener treats a message it cannot handle
+ */
 @ConfigurationProperties("messaging")
-record MessagingProperties(@DefaultValue Retry retry) {
+public record MessagingProperties(
+        @DefaultValue("5s") Duration sendTimeout,
+        @DefaultValue Topics topics,
+        @DefaultValue Retry retry) {
+
+    /**
+     * @param partitions partitions of each declared topic
+     * @param replicas replicas of each declared topic; one is enough for a single local broker
+     */
+    public record Topics(
+            @DefaultValue("3") int partitions,
+            @DefaultValue("1") short replicas) {}
 
     /**
      * @param attempts total tries per message, the first one included
@@ -14,13 +31,13 @@ record MessagingProperties(@DefaultValue Retry retry) {
      * @param multiplier how much longer each further retry waits
      * @param maxDelay longest wait between two tries
      */
-    record Retry(
+    public record Retry(
             @DefaultValue("4") int attempts,
             @DefaultValue("1s") Duration delay,
             @DefaultValue("3") double multiplier,
             @DefaultValue("30s") Duration maxDelay) {
 
-        Retry {
+        public Retry {
             if (attempts < 1) {
                 throw new IllegalArgumentException("messaging.retry.attempts must be at least 1");
             }

@@ -53,13 +53,13 @@ spring:
 knowledge:
   # Most characters in one chunk. Has to stay within what the embedding model reads (256 tokens).
   max-chunk-size: 700
-  kafka:
-    # How long a request waits for the broker to confirm a document.
-    send-timeout: 5s
-    topic-partitions: 3
-    topic-replicas: 1
 
 messaging:
+  # How long to wait for the broker to confirm a message.
+  send-timeout: 5s
+  topics:
+    partitions: 3
+    replicas: 1
   retry:
     # Total tries per message, the first one included. After the last one it moves to the dead-letter topic.
     attempts: 4
