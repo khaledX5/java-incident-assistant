@@ -85,7 +85,7 @@ class ChatDiagnosisModelTest {
 
     @Test
     void passesOnThatTheModelCannotBeReached() {
-        chat.answerFor("LagHigh", () -> {
+        chat.answerForAlert("LagHigh", () -> {
             throw new IllegalStateException("connection refused");
         });
 
@@ -93,12 +93,12 @@ class ChatDiagnosisModelTest {
     }
 
     private void modelAnswers(String answer) {
-        chat.answerFor("LagHigh", () -> answer);
+        chat.answerForAlert("LagHigh", () -> answer);
     }
 
     /** The fake model has no schema option, so the client adds the format as text after the question. */
     private JsonNode question() {
-        String prompt = chat.promptFor("LagHigh").getUserMessage().getText();
+        String prompt = chat.promptForAlert("LagHigh").getUserMessage().getText();
         return JSON.readTree(prompt.lines().findFirst().orElseThrow());
     }
 }

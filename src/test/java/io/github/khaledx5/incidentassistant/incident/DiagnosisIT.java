@@ -50,7 +50,7 @@ class DiagnosisIT {
     @Test
     void diagnosesAnAlertFromARunbook() {
         givenRunbook("QueueStuck", "Restart the worker.");
-        chatModel.answerFor("QueueStuck", () -> """
+        chatModel.answerForAlert("QueueStuck", () -> """
                 {"enoughEvidence": true,
                  "cause": {"text": "The worker hangs.", "sources": [1]},
                  "nextSteps": [{"text": "Restart it.", "sources": [1]}]}
