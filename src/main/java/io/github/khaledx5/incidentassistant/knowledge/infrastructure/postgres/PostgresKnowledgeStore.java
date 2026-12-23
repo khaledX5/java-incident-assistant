@@ -27,8 +27,8 @@ class PostgresKnowledgeStore implements KnowledgeStore {
             """;
 
     private static final String INSERT_CHUNK = """
-            INSERT INTO knowledge_chunk (document_id, position, section, content, embedding)
-            VALUES (?, ?, ?, ?, ?::vector)
+            INSERT INTO knowledge_chunk (document_id, position, section, content, embedding, words)
+            VALUES (?, ?, ?, ?, ?::vector, to_tsvector('english', concat_ws(' ', ?, ?, ?)))
             """;
 
     private final JdbcTemplate jdbc;
@@ -58,15 +58,22 @@ class PostgresKnowledgeStore implements KnowledgeStore {
         jdbc.update("DELETE FROM knowledge_chunk WHERE document_id = ?", document.id());
         jdbc.batchUpdate(
                 INSERT_CHUNK,
-                chunks.stream()
-                        .map(embedded -> chunkRow(document.id(), embedded))
-                        .toList());
+                chunks.stream().map(embedded -> chunkRow(document, embedded)).toList());
     }
 
-    private static Object[] chunkRow(String documentId, EmbeddedChunk embedded) {
+    private static Object[] chunkRow(KnowledgeDocument document, EmbeddedChunk embedded) {
         Chunk chunk = embedded.chunk();
         // "[0.1, 0.2]" is also how pgvector writes a vector.
         String vector = Arrays.toString(embedded.embedding());
-        return new Object[] {documentId, chunk.position(), chunk.section(), chunk.text(), vector};
+        return new Object[] {
+            document.id(),
+            chunk.position(),
+            chunk.section(),
+            chunk.text(),
+            vector,
+            document.title(),
+            chunk.section(),
+            chunk.text()
+        };
     }
 }

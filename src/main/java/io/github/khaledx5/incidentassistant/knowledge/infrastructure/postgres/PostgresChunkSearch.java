@@ -28,6 +28,21 @@ class PostgresChunkSearch implements ChunkSearch {
             LIMIT :limit
             """;
 
+    /** PostgreSQL joins the words of a plain text with AND. An alert needs OR. */
+    private static final String BY_WORDS = """
+            WITH query AS (
+                SELECT replace(plainto_tsquery('english', :text)::text, ' & ', ' | ')::tsquery AS words
+            )
+            SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   ts_rank(c.words, query.words) AS score
+            FROM query
+            JOIN knowledge_chunk c ON c.words @@ query.words
+            JOIN knowledge_document d ON d.id = c.document_id
+            WHERE :service::text IS NULL OR d.service = :service
+            ORDER BY score DESC, c.id
+            LIMIT :limit
+            """;
+
     private final JdbcClient jdbc;
 
     PostgresChunkSearch(JdbcClient jdbc) {
@@ -38,6 +53,16 @@ class PostgresChunkSearch implements ChunkSearch {
     public List<FoundChunk> byMeaning(float[] embedding, Optional<String> service, int limit) {
         return jdbc.sql(BY_MEANING)
                 .param("embedding", Arrays.toString(embedding))
+                .param("service", service.orElse(null))
+                .param("limit", limit)
+                .query(FoundChunk.class)
+                .list();
+    }
+
+    @Override
+    public List<FoundChunk> byWords(String text, Optional<String> service, int limit) {
+        return jdbc.sql(BY_WORDS)
+                .param("text", text)
                 .param("service", service.orElse(null))
                 .param("limit", limit)
                 .query(FoundChunk.class)

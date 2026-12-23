@@ -12,6 +12,8 @@ import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
@@ -73,6 +75,57 @@ class PostgresChunkSearchIT {
         assertThat(search.byMeaning(vector(1, 0), ANY_SERVICE, 1))
                 .extracting(FoundChunk::text)
                 .containsExactly("near");
+    }
+
+    @Test
+    void findsAnExactTokenInsideALongAlert() {
+        store("checkout-db", "checkout", chunk(0, "SQLSTATE 53100 means the disk is full.", 1, 0));
+        store("gateway-tls", "gateway", chunk(0, "Renew the certificate.", 0, 1));
+
+        assertThat(search.byWords("checkout-7f9 failed at 03:12 with SQLSTATE 53100 (attempt 3)", ANY_SERVICE, 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("SQLSTATE 53100 means the disk is full.");
+    }
+
+    @Test
+    void ranksAChunkWithMoreOfTheWordsHigher() {
+        store(
+                "checkout-db",
+                "checkout",
+                chunk(0, "The disk is slow.", 1, 0),
+                chunk(1, "The disk is full of old WAL segments.", 1, 0));
+
+        assertThat(search.byWords("disk full WAL", ANY_SERVICE, 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("The disk is full of old WAL segments.", "The disk is slow.");
+    }
+
+    @Test
+    void alsoFindsTheWordsOfTheTitleAndTheSection() {
+        store("checkout-db", "checkout", chunk(0, "Restart it.", 1, 0));
+
+        assertThat(search.byWords("title", ANY_SERVICE, 10)).hasSize(1);
+        assertThat(search.byWords("mitigations", ANY_SERVICE, 10)).hasSize(1);
+    }
+
+    @Test
+    void appliesTheServiceAndTheLimitToWordsToo() {
+        store("checkout-db", "checkout", chunk(0, "disk one", 1, 0), chunk(1, "disk two", 1, 0));
+        store("gateway-tls", "gateway", chunk(0, "disk three", 0, 1));
+
+        assertThat(search.byWords("disk", Optional.of("gateway"), 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("disk three");
+        assertThat(search.byWords("disk", ANY_SERVICE, 2)).hasSize(2);
+    }
+
+    /** None of these may reach PostgreSQL as search operators. */
+    @ParameterizedTest
+    @ValueSource(strings = {"the and of", "!!! & | ()", "'; DROP TABLE knowledge_chunk; --", "a:* <-> 'b", "C:\\tmp"})
+    void survivesTextWithoutUsefulWords(String text) {
+        store("checkout-db", "checkout", chunk(0, "Restart it.", 1, 0));
+
+        assertThat(search.byWords(text, ANY_SERVICE, 10)).isEmpty();
     }
 
     private void store(String id, String service, EmbeddedChunk... chunks) {
