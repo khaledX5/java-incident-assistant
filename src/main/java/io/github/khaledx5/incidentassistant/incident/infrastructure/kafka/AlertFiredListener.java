@@ -14,11 +14,18 @@ class AlertFiredListener {
         this.handler = handler;
     }
 
-    /** The message type comes from this setting, never from a class name sent by the producer. */
+    /**
+     * The message type comes from this setting, never from a class name sent by the producer.
+     *
+     * <p>Alerts are fetched one by one. A diagnosis can take a minute, and Kafka takes the partitions away
+     * from a consumer that needs more than five minutes for everything it fetched.
+     */
     @KafkaListener(
             topics = IncidentTopics.ALERTS,
-            properties =
-                    "spring.json.value.default.type=io.github.khaledx5.incidentassistant.incident.infrastructure.kafka.AlertFired")
+            properties = {
+                "max.poll.records=1",
+                "spring.json.value.default.type=io.github.khaledx5.incidentassistant.incident.infrastructure.kafka.AlertFired"
+            })
     void onFired(AlertFired message) {
         handler.handle(message.toAlert());
     }

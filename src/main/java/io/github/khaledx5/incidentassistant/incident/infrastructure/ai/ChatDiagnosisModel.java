@@ -1,0 +1,65 @@
+package io.github.khaledx5.incidentassistant.incident.infrastructure.ai;
+
+import io.github.khaledx5.incidentassistant.incident.application.DiagnosisModel;
+import io.github.khaledx5.incidentassistant.incident.application.UnusableAnswerException;
+import io.github.khaledx5.incidentassistant.incident.domain.Alert;
+import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
+import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * {@link DiagnosisModel} on any chat model Spring AI supports.
+ *
+ * <p>Alerts and documents are written by many people, so their text goes into the prompt as JSON: quotes
+ * and line breaks are escaped, and no document can pretend to end the data and start giving orders. That
+ * lowers the risk but cannot remove it, which is why the model gets no tools and its answer is checked.
+ */
+@Component
+class ChatDiagnosisModel implements DiagnosisModel {
+
+    private final ChatClient chat;
+    private final JsonMapper json;
+    private final SystemMessage instructions;
+
+    ChatDiagnosisModel(ChatClient.Builder chat, JsonMapper json) {
+        this.chat = chat.build();
+        this.json = json;
+        this.instructions = new SystemMessage(read("prompts/diagnosis.txt"));
+    }
+
+    @Override
+    public ModelAnswer explain(Alert alert, List<Evidence> evidence) {
+        UserMessage question = new UserMessage(json.writeValueAsString(DiagnosisQuestion.of(alert, evidence)));
+        try {
+            // Ready-made messages, because the client would treat plain text as a template with {variables}.
+            DiagnosisReply reply = chat.prompt()
+                    .messages(instructions, question)
+                    .call()
+                    .entity(DiagnosisReply.class, options -> options.useProviderStructuredOutput());
+            if (reply == null) {
+                throw new UnusableAnswerException("The model returned nothing", null);
+            }
+            return reply.toAnswer();
+        } catch (JacksonException | IllegalArgumentException ex) {
+            throw new UnusableAnswerException("The model returned something else than an explanation", ex);
+        }
+    }
+
+    private static String read(String file) {
+        try {
+            return new ClassPathResource(file).getContentAsString(StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+}

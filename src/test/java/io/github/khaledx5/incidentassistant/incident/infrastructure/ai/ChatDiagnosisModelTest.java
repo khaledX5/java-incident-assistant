@@ -1,0 +1,104 @@
+package io.github.khaledx5.incidentassistant.incident.infrastructure.ai;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import io.github.khaledx5.incidentassistant.FakeChatModel;
+import io.github.khaledx5.incidentassistant.incident.Alerts;
+import io.github.khaledx5.incidentassistant.incident.application.UnusableAnswerException;
+import io.github.khaledx5.incidentassistant.incident.domain.Alert;
+import io.github.khaledx5.incidentassistant.incident.domain.Claim;
+import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
+import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.ai.chat.client.ChatClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+class ChatDiagnosisModelTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Alert ALERT = Alerts.firing("f1");
+    private static final List<Evidence> EVIDENCE = List.of(
+            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", 0.8),
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Set {max.poll.records} to \"100\".", 0.7));
+
+    private final FakeChatModel chat = new FakeChatModel();
+    private final ChatDiagnosisModel model = new ChatDiagnosisModel(ChatClient.builder(chat), JSON);
+
+    @Test
+    void readsAnExplanation() {
+        modelAnswers("""
+                {"enoughEvidence": true,
+                 "cause": {"text": "Too few consumers.", "sources": [1]},
+                 "nextSteps": [{"text": "Add consumers.", "sources": [2, 1]}]}
+                """);
+
+        assertThat(model.explain(ALERT, EVIDENCE))
+                .isEqualTo(new ModelAnswer.Explanation(
+                        new Claim("Too few consumers.", List.of(1)),
+                        List.of(new Claim("Add consumers.", List.of(2, 1)))));
+    }
+
+    @Test
+    void readsThatTheEvidenceIsNotEnough() {
+        modelAnswers("{\"enoughEvidence\": false, \"cause\": null, \"nextSteps\": []}");
+
+        assertThat(model.explain(ALERT, EVIDENCE)).isEqualTo(new ModelAnswer.NotEnoughEvidence());
+    }
+
+    @Test
+    void sendsTheAlertAndTheNumberedSourcesAsJson() {
+        modelAnswers("{\"enoughEvidence\": false}");
+
+        model.explain(ALERT, EVIDENCE);
+
+        JsonNode question = question();
+        assertThat(question.at("/alert/name").asString()).isEqualTo("LagHigh");
+        assertThat(question.at("/alert/description").asString()).isEqualTo("Lag is 50000");
+        assertThat(question.at("/sources/0/number").asInt()).isEqualTo(1);
+        assertThat(question.at("/sources/1/number").asInt()).isEqualTo(2);
+        assertThat(question.at("/sources/1/text").asString()).isEqualTo("Set {max.poll.records} to \"100\".");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "I think there are too few consumers.",
+                "",
+                "{}",
+                "{\"enoughEvidence\": true}",
+                "{\"enoughEvidence\": true, \"cause\": {\"text\": \"\", \"sources\": [1]}, \"nextSteps\": []}",
+                "{\"enoughEvidence\": true, \"cause\": {\"text\": \"a\", \"sources\": [1]}, \"nextSteps\": []}",
+                "{\"enoughEvidence\": true, \"cause\": {\"text\": \"a\", \"sources\": [1]}, \"nextSteps\": [null]}",
+                "{\"enoughEvidence\": true, \"cause\": {\"text\": \"a\", \"sources\": [1]}, \"nextSte"
+            })
+    void refusesAnythingElse(String answer) {
+        modelAnswers(answer);
+
+        assertThatExceptionOfType(UnusableAnswerException.class).isThrownBy(() -> model.explain(ALERT, EVIDENCE));
+    }
+
+    @Test
+    void passesOnThatTheModelCannotBeReached() {
+        chat.answerFor("LagHigh", () -> {
+            throw new IllegalStateException("connection refused");
+        });
+
+        assertThatIllegalStateException().isThrownBy(() -> model.explain(ALERT, EVIDENCE));
+    }
+
+    private void modelAnswers(String answer) {
+        chat.answerFor("LagHigh", () -> answer);
+    }
+
+    /** The fake model has no schema option, so the client adds the format as text after the question. */
+    private JsonNode question() {
+        String prompt = chat.promptFor("LagHigh").getUserMessage().getText();
+        return JSON.readTree(prompt.lines().findFirst().orElseThrow());
+    }
+}

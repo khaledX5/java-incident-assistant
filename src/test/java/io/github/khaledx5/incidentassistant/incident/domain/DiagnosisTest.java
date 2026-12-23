@@ -1,0 +1,50 @@
+package io.github.khaledx5.incidentassistant.incident.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Statement;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class DiagnosisTest {
+
+    private static final List<Evidence> EVIDENCE = List.of(
+            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", 0.8),
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", 0.7),
+            // A long section is stored as several passages.
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Up to one per partition.", 0.6));
+
+    @Test
+    void namesTheSourceOfEveryStatement() {
+        ModelAnswer.Explanation explanation = new ModelAnswer.Explanation(
+                new Claim("Too few consumers.", List.of(1)),
+                List.of(new Claim("Add consumers.", List.of(3, 2)), new Claim("Watch the lag.", List.of(2, 1))));
+
+        Diagnosis diagnosis = Diagnosis.of(explanation, EVIDENCE);
+
+        Citation symptoms = new Citation("kafka-lag", "Kafka lag", "Symptoms");
+        Citation fix = new Citation("kafka-lag", "Kafka lag", "Fix");
+        assertThat(diagnosis.cause()).isEqualTo(new Statement("Too few consumers.", List.of(symptoms)));
+        assertThat(diagnosis.nextSteps())
+                .containsExactly(
+                        new Statement("Add consumers.", List.of(fix)),
+                        new Statement("Watch the lag.", List.of(symptoms, fix)));
+    }
+
+    @Test
+    void anExplanationHasACauseAndANextStep() {
+        Claim claim = new Claim("Too few consumers.", List.of(1));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> new ModelAnswer.Explanation(null, List.of(claim)));
+        assertThatIllegalArgumentException().isThrownBy(() -> new ModelAnswer.Explanation(claim, List.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> new Claim(" ", List.of(1)));
+    }
+
+    @Test
+    void onlyADiagnosedIncidentHasADiagnosis() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new Conclusion(IncidentStatus.DIAGNOSED, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new Conclusion(IncidentStatus.PENDING, null));
+    }
+}

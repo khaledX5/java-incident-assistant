@@ -30,8 +30,31 @@ spring:
       properties:
         spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
         spring.json.use.type.headers: false
+  http:
+    clients:
+      connect-timeout: 2s
+      # Only the chat model is called over HTTP. A local model may need this long, most of it on its first
+      # answer. Has to stay below Kafka's max.poll.interval.ms (5 minutes).
+      read-timeout: ${CHAT_TIMEOUT:120s}
   ai:
+    retry:
+      # Kafka already repeats an alert that failed. The default would add ten tries inside each of those.
+      max-attempts: 0
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        # Needs about 6 GB of memory. Fetch it once with: ollama pull qwen3:8b
+        model: ${OLLAMA_MODEL:qwen3:8b}
+        # Always the most likely words: the same alert should get the same diagnosis.
+        temperature: 0
+        # Reasoning first makes an answer several times slower, and can break the requested JSON.
+        think: false
+        # Room for the instructions, five passages and a long alert.
+        num-ctx: 8192
+        # Stops an answer that never ends.
+        num-predict: 1024
     model:
+      chat: ollama
       # Runs inside this process: no key, no cost, and no document leaves the machine.
       embedding: transformers
     embedding:

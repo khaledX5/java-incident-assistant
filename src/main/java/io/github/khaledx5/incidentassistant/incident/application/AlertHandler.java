@@ -1,17 +1,15 @@
 package io.github.khaledx5.incidentassistant.incident.application;
 
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
-import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
-import io.github.khaledx5.incidentassistant.incident.domain.EvidenceGate;
+import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
-import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Turns alerts into incidents and looks for an explanation.
+ * Turns alerts into incidents and has them diagnosed.
  *
  * <p>An incident that already has a result is left alone. One without, because an earlier try failed, is
  * picked up again by the next repeat of its alert.
@@ -22,13 +20,11 @@ public class AlertHandler {
     private static final Logger log = LoggerFactory.getLogger(AlertHandler.class);
 
     private final IncidentStore incidents;
-    private final EvidenceSearch evidenceSearch;
-    private final EvidenceGate gate;
+    private final Diagnostician diagnostician;
 
-    AlertHandler(IncidentStore incidents, EvidenceSearch evidenceSearch, EvidenceGate gate) {
+    AlertHandler(IncidentStore incidents, Diagnostician diagnostician) {
         this.incidents = incidents;
-        this.evidenceSearch = evidenceSearch;
-        this.gate = gate;
+        this.diagnostician = diagnostician;
     }
 
     public void handle(Alert alert) {
@@ -36,10 +32,9 @@ public class AlertHandler {
         if (incident.status() != IncidentStatus.PENDING) {
             return;
         }
-        List<Evidence> evidence = evidenceSearch.findFor(alert);
-        if (!gate.isEnough(evidence)) {
-            incidents.conclude(incident.id(), IncidentStatus.NOT_ENOUGH_EVIDENCE);
-            log.info("Not enough evidence to diagnose incident {}", incident.id());
-        }
+        // Outside any transaction: a model can take a minute, too long to hold a database connection.
+        Conclusion conclusion = diagnostician.diagnose(alert);
+        incidents.conclude(incident.id(), conclusion);
+        log.info("Incident {} is now {}", incident.id(), conclusion.status());
     }
 }

@@ -2,6 +2,8 @@ package io.github.khaledx5.incidentassistant.incident.infrastructure.postgres;
 
 import io.github.khaledx5.incidentassistant.incident.application.IncidentStore;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
+import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
 import java.sql.ResultSet;
@@ -13,6 +15,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /** {@link IncidentStore} in PostgreSQL. A unique constraint decides what a repeat is, not a prior read. */
 @Repository
@@ -28,9 +31,11 @@ class PostgresIncidentStore implements IncidentStore {
             "SELECT * FROM incident WHERE fingerprint = :fingerprint AND starts_at = :startsAt";
 
     private final JdbcClient jdbc;
+    private final JsonMapper json;
 
-    PostgresIncidentStore(JdbcClient jdbc) {
+    PostgresIncidentStore(JdbcClient jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     @Override
@@ -49,19 +54,22 @@ class PostgresIncidentStore implements IncidentStore {
         return jdbc.sql(BY_ALERT)
                 .param("fingerprint", alert.fingerprint())
                 .param("startsAt", timestamp(alert.startsAt()))
-                .query(PostgresIncidentStore::incident)
+                .query(this::incident)
                 .single();
     }
 
     @Override
-    public void conclude(UUID incidentId, IncidentStatus result) {
-        jdbc.sql("UPDATE incident SET status = :status WHERE id = :id")
-                .param("status", result.name())
+    public void conclude(UUID incidentId, Conclusion conclusion) {
+        jdbc.sql("UPDATE incident SET status = :status, diagnosis = :diagnosis::jsonb WHERE id = :id")
+                .param("status", conclusion.status().name())
+                .param(
+                        "diagnosis",
+                        conclusion.diagnosis() == null ? null : json.writeValueAsString(conclusion.diagnosis()))
                 .param("id", incidentId)
                 .update();
     }
 
-    private static Incident incident(ResultSet row, int rowNumber) throws SQLException {
+    private Incident incident(ResultSet row, int rowNumber) throws SQLException {
         Alert alert = new Alert(
                 row.getString("fingerprint"),
                 row.getString("name"),
@@ -73,8 +81,15 @@ class PostgresIncidentStore implements IncidentStore {
         return new Incident(
                 row.getObject("id", UUID.class),
                 alert,
-                IncidentStatus.valueOf(row.getString("status")),
+                conclusion(IncidentStatus.valueOf(row.getString("status")), row.getString("diagnosis")),
                 instant(row, "received_at"));
+    }
+
+    private Conclusion conclusion(IncidentStatus status, String diagnosis) {
+        if (status == IncidentStatus.PENDING) {
+            return null;
+        }
+        return new Conclusion(status, diagnosis == null ? null : json.readValue(diagnosis, Diagnosis.class));
     }
 
     /** The driver does not accept an {@link Instant}. */

@@ -1,8 +1,8 @@
 package io.github.khaledx5.incidentassistant.incident.application;
 
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
+import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
-import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
 import java.util.UUID;
 
 /** Keeps incidents. */
@@ -15,5 +15,5 @@ public interface IncidentStore {
     Incident open(Alert alert);
 
     /** Records how the diagnosis of an incident ended. */
-    void conclude(UUID incidentId, IncidentStatus result);
+    void conclude(UUID incidentId, Conclusion conclusion);
 }

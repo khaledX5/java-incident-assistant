@@ -2,6 +2,7 @@ package io.github.khaledx5.incidentassistant;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
@@ -18,11 +19,17 @@ public final class FakeEmbeddingModel implements EmbeddingModel {
 
     private final Map<String, AtomicInteger> failuresLeft = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
+    private final Set<String> topics = ConcurrentHashMap.newKeySet();
 
     /** The next {@code times} calls with a text that contains {@code fragment} throw an exception. */
     public void failFor(String fragment, int times) {
         calls.put(fragment, new AtomicInteger());
         failuresLeft.put(fragment, new AtomicInteger(times));
+    }
+
+    /** From now on all texts that contain {@code topic} mean the same. */
+    public void treatAsAlike(String topic) {
+        topics.add(topic);
     }
 
     /** Calls since {@link #failFor} with a text that contains {@code fragment}. */
@@ -56,9 +63,10 @@ public final class FakeEmbeddingModel implements EmbeddingModel {
         });
     }
 
-    private static float[] vectorOf(String text) {
+    private float[] vectorOf(String text) {
+        String meaning = topics.stream().filter(text::contains).findFirst().orElse(text);
         float[] vector = new float[DIMENSIONS];
-        vector[Math.floorMod(text.hashCode(), DIMENSIONS)] = 1;
+        vector[Math.floorMod(meaning.hashCode(), DIMENSIONS)] = 1;
         return vector;
     }
 }

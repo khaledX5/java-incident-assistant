@@ -9,13 +9,19 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
 /**
- * The whole application against a real Kafka and PostgreSQL, with a fake embedding model.
+ * The whole application against a real Kafka and PostgreSQL, with fake models.
  *
  * <p>Tests with only this annotation share one application context, so the containers start once.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = {"spring.ai.model.embedding=none", "messaging.retry.delay=50ms"})
+@SpringBootTest(
+        properties = {"spring.ai.model.embedding=none", "spring.ai.model.chat=none", "messaging.retry.delay=50ms"})
 @AutoConfigureMockMvc
-@Import({KafkaTestConfiguration.class, PostgresTestConfiguration.class, FakeEmbeddingConfiguration.class})
+@Import({
+    KafkaTestConfiguration.class,
+    PostgresTestConfiguration.class,
+    FakeEmbeddingConfiguration.class,
+    FakeChatConfiguration.class
+})
 public @interface IntegrationTest {}
