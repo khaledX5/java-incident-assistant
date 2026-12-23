@@ -1,0 +1,18 @@
+[
+  {"id": "postgres-disk-full", "type": "RUNBOOK", "service": "postgres", "title": "PostgreSQL volume is full"},
+  {"id": "postgres-connections-exhausted", "type": "RUNBOOK", "service": "postgres", "title": "PostgreSQL has no free connections"},
+  {"id": "hikari-pool-timeout", "type": "RUNBOOK", "service": "checkout", "title": "Checkout waits for a database connection"},
+  {"id": "kafka-consumer-lag", "type": "RUNBOOK", "service": "kafka", "title": "Kafka consumers fall behind"},
+  {"id": "kafka-rebalance-loop", "type": "RUNBOOK", "service": "kafka", "title": "Consumer group keeps rebalancing"},
+  {"id": "kafka-under-replicated", "type": "RUNBOOK", "service": "kafka", "title": "Kafka partitions are under-replicated"},
+  {"id": "gateway-tls-expired", "type": "RUNBOOK", "service": "gateway", "title": "TLS certificate of the gateway expired"},
+  {"id": "gateway-502-after-deploy", "type": "RUNBOOK", "service": "gateway", "title": "Bad gateway errors during a release"},
+  {"id": "gateway-rate-limited", "type": "RUNBOOK", "service": "gateway", "title": "A partner is rate limited"},
+  {"id": "jvm-out-of-memory", "type": "RUNBOOK", "service": "platform", "title": "Pods are killed for using too much memory"},
+  {"id": "jvm-long-gc-pauses", "type": "RUNBOOK", "service": "platform", "title": "Long garbage collection pauses"},
+  {"id": "redis-evictions", "type": "RUNBOOK", "service": "redis", "title": "Redis evicts keys that are still needed"},
+  {"id": "payment-provider-down", "type": "RUNBOOK", "service": "payments", "title": "Card payments fail at the provider"},
+  {"id": "postmortem-double-charge", "type": "POSTMORTEM", "service": "payments", "title": "Customers were charged twice"},
+  {"id": "postmortem-slow-search", "type": "POSTMORTEM", "service": "search", "title": "Product search was slow for a morning"},
+  {"id": "postmortem-dns-outage", "type": "POSTMORTEM", "service": "platform", "title": "Services could not find each other"}
+]
