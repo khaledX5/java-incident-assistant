@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "spring.ai.model.embedding=none")
+@SpringBootTest(properties = {"spring.ai.model.embedding=none", "messaging.retry.delay=50ms"})
 @AutoConfigureMockMvc
 @Import({KafkaTestConfiguration.class, PostgresTestConfiguration.class, FakeEmbeddingConfiguration.class})
 public @interface IntegrationTest {}

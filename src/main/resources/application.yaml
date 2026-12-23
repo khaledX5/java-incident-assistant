@@ -59,6 +59,15 @@ knowledge:
     topic-partitions: 3
     topic-replicas: 1
 
+messaging:
+  retry:
+    # Total tries per message, the first one included. After the last one it moves to the dead-letter topic.
+    attempts: 4
+    # Wait before the first retry; each further retry waits `multiplier` times longer, up to `max-delay`.
+    delay: 1s
+    multiplier: 3
+    max-delay: 30s
+
 server:
   # There is no authentication yet, so only this machine can call the API unless this is changed.
   address: ${SERVER_ADDRESS:127.0.0.1}
