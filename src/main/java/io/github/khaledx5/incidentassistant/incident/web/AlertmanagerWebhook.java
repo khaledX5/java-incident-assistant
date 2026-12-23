@@ -12,6 +12,9 @@ import java.util.Map;
 /**
  * The parts of an Alertmanager webhook notification this service needs. One notification is a group of
  * alerts, and may mix firing and resolved ones.
+ *
+ * <p>Alertmanager does not repeat a refused notification, so its {@code max_alerts} must not exceed the
+ * limit here.
  */
 record AlertmanagerWebhook(@NotNull @Size(max = 1_000) List<@NotNull @Valid GroupedAlert> alerts) {
 

@@ -69,6 +69,12 @@ class DiagnosisTest {
     }
 
     @Test
+    void aClaimDropsWhatTheDatabaseCannotStore() {
+        assertThat(new Claim("Lag\0 grows.", List.of(1)).text()).isEqualTo("Lag grows.");
+        assertThatIllegalArgumentException().isThrownBy(() -> new Claim("\0", List.of(1)));
+    }
+
+    @Test
     void onlyADiagnosedIncidentHasADiagnosis() {
         assertThatIllegalArgumentException().isThrownBy(() -> new Conclusion(IncidentStatus.DIAGNOSED, null));
         assertThatIllegalArgumentException().isThrownBy(() -> new Conclusion(IncidentStatus.PENDING, null));

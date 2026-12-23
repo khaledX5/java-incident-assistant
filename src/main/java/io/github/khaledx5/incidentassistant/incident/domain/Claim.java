@@ -1,6 +1,7 @@
 package io.github.khaledx5.incidentassistant.incident.domain;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Something a model says, before anyone checked it.
@@ -10,9 +11,15 @@ import java.util.List;
 public record Claim(String text, List<Integer> sources) {
 
     public Claim {
-        if (text == null || text.isBlank()) {
+        // PostgreSQL cannot store the NUL character.
+        text = text == null ? "" : text.replace("\0", "");
+        if (text.isBlank()) {
             throw new IllegalArgumentException("A claim needs a text");
         }
-        sources = sources == null ? List.of() : List.copyOf(sources);
+        sources = sources == null ? List.of() : sources;
+        if (sources.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("A source needs a number");
+        }
+        sources = List.copyOf(sources);
     }
 }

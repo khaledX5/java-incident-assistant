@@ -2,6 +2,7 @@ package io.github.khaledx5.incidentassistant.incident.infrastructure.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import io.github.khaledx5.incidentassistant.FakeChatModel;
@@ -75,12 +76,23 @@ class ChatDiagnosisModelTest {
                 "{\"enoughEvidence\": true, \"cause\": {\"text\": \"\", \"sources\": [1]}, \"nextSteps\": []}",
                 "{\"enoughEvidence\": true, \"cause\": {\"text\": \"a\", \"sources\": [1]}, \"nextSteps\": []}",
                 "{\"enoughEvidence\": true, \"cause\": {\"text\": \"a\", \"sources\": [1]}, \"nextSteps\": [null]}",
+                "{\"enoughEvidence\": true, \"cause\": {\"text\": \"a\", \"sources\": [null]}, \"nextSteps\": []}",
                 "{\"enoughEvidence\": true, \"cause\": {\"text\": \"a\", \"sources\": [1]}, \"nextSte"
             })
     void refusesAnythingElse(String answer) {
         modelAnswers(answer);
 
         assertThatExceptionOfType(UnusableAnswerException.class).isThrownBy(() -> model.explain(ALERT, EVIDENCE));
+    }
+
+    /** The HTTP client reports a wrong address this way. */
+    @Test
+    void doesNotBlameTheModelForAMistakeInTheConfiguration() {
+        chat.answerForAlert("LagHigh", () -> {
+            throw new IllegalArgumentException("URI with undefined scheme");
+        });
+
+        assertThatIllegalArgumentException().isThrownBy(() -> model.explain(ALERT, EVIDENCE));
     }
 
     @Test

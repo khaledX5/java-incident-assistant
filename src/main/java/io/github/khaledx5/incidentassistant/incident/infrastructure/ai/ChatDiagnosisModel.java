@@ -40,18 +40,30 @@ class ChatDiagnosisModel implements DiagnosisModel {
     @Override
     public ModelAnswer explain(Alert alert, List<Evidence> evidence) {
         UserMessage question = new UserMessage(json.writeValueAsString(DiagnosisQuestion.of(alert, evidence)));
+        DiagnosisReply reply = ask(question);
+        if (reply == null) {
+            throw new UnusableAnswerException("The model returned nothing", null);
+        }
+        try {
+            return reply.toAnswer();
+        } catch (IllegalArgumentException ex) {
+            throw new UnusableAnswerException("The model returned an incomplete explanation", ex);
+        }
+    }
+
+    /**
+     * Only unreadable JSON is the model's fault. Everything else, such as a wrong address in the
+     * configuration, has to stay a failure, or it would be stored as the final result of the incident.
+     */
+    private DiagnosisReply ask(UserMessage question) {
         try {
             // Ready-made messages, because the client would treat plain text as a template with {variables}.
-            DiagnosisReply reply = chat.prompt()
+            return chat.prompt()
                     .messages(instructions, question)
                     .call()
                     .entity(DiagnosisReply.class, options -> options.useProviderStructuredOutput());
-            if (reply == null) {
-                throw new UnusableAnswerException("The model returned nothing", null);
-            }
-            return reply.toAnswer();
-        } catch (JacksonException | IllegalArgumentException ex) {
-            throw new UnusableAnswerException("The model returned something else than an explanation", ex);
+        } catch (JacksonException ex) {
+            throw new UnusableAnswerException("The model returned something else than the expected JSON", ex);
         }
     }
 
