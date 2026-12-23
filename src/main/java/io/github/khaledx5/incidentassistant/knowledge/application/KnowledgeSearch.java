@@ -1,13 +1,25 @@
 package io.github.khaledx5.incidentassistant.knowledge.application;
 
 import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
+import io.github.khaledx5.incidentassistant.knowledge.domain.ReciprocalRankFusion;
 import io.github.khaledx5.incidentassistant.knowledge.domain.SearchQuery;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
-/** Answers a question with the chunks of runbooks and postmortems that fit it best. */
+/**
+ * Answers a question with the chunks of runbooks and postmortems that fit it best.
+ *
+ * <p>Searches by meaning and by words, and merges the two: meaning finds a runbook that describes the
+ * problem in other words, words find the exact error code.
+ */
 @Service
 public class KnowledgeSearch {
+
+    /**
+     * How many chunks each search contributes at least. More than a caller usually asks for, so that a
+     * chunk in the middle of both rankings is seen twice and can move up.
+     */
+    private static final int MIN_CANDIDATES = 20;
 
     private final Embedder embedder;
     private final ChunkSearch chunks;
@@ -19,6 +31,11 @@ public class KnowledgeSearch {
 
     public List<FoundChunk> search(SearchQuery query) {
         float[] embedding = embedder.embed(List.of(query.text())).getFirst();
-        return chunks.byMeaning(embedding, query.service(), query.limit());
+        int candidates = Math.max(MIN_CANDIDATES, query.limit());
+        List<FoundChunk> byMeaning = chunks.byMeaning(embedding, query.service(), candidates);
+        List<FoundChunk> byWords = chunks.byWords(query.text(), query.service(), candidates);
+        return ReciprocalRankFusion.fuse(List.of(byMeaning, byWords)).stream()
+                .limit(query.limit())
+                .toList();
     }
 }

@@ -8,4 +8,8 @@ package io.github.khaledx5.incidentassistant.knowledge.domain;
  * @param score how well it matched, higher is better. Only comparable with scores from the same kind
  *     of search.
  */
-public record FoundChunk(long id, String documentId, String title, String section, String text, double score) {}
+public record FoundChunk(long id, String documentId, String title, String section, String text, double score) {
+    FoundChunk withScore(double newScore) {
+        return new FoundChunk(id, documentId, title, section, text, newScore);
+    }
+}
