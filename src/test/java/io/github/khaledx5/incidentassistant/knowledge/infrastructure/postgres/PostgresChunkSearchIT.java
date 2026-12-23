@@ -1,0 +1,93 @@
+package io.github.khaledx5.incidentassistant.knowledge.infrastructure.postgres;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import io.github.khaledx5.incidentassistant.PostgresTestConfiguration;
+import io.github.khaledx5.incidentassistant.knowledge.application.EmbeddedChunk;
+import io.github.khaledx5.incidentassistant.knowledge.domain.Chunk;
+import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
+import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
+import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
+import org.springframework.context.annotation.Import;
+
+@JdbcTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({PostgresTestConfiguration.class, PostgresKnowledgeStore.class, PostgresChunkSearch.class})
+class PostgresChunkSearchIT {
+
+    private static final int DIMENSIONS = 384;
+    private static final Optional<String> ANY_SERVICE = Optional.empty();
+
+    @Autowired
+    private PostgresKnowledgeStore store;
+
+    @Autowired
+    private PostgresChunkSearch search;
+
+    @Test
+    void ordersChunksByMeaning() {
+        store("checkout-db", "checkout", chunk(0, "far", 0, 1), chunk(1, "near", 1, 0));
+        store("gateway-tls", "gateway", chunk(0, "between", 1, 1));
+
+        List<FoundChunk> found = search.byMeaning(vector(1, 0), ANY_SERVICE, 10);
+
+        assertThat(found).extracting(FoundChunk::text).containsExactly("near", "between", "far");
+        assertThat(found.getFirst().score()).isCloseTo(1, within(1e-6));
+        assertThat(found.getLast().score()).isCloseTo(0, within(1e-6));
+    }
+
+    @Test
+    void returnsWhatIsNeededToCiteAChunk() {
+        store("checkout-db", "checkout", chunk(0, "Delete old files.", 1, 0));
+
+        FoundChunk found = search.byMeaning(vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(found.id()).isPositive();
+        assertThat(found.documentId()).isEqualTo("checkout-db");
+        assertThat(found.title()).isEqualTo("Title of checkout-db");
+        assertThat(found.section()).isEqualTo("Mitigation > Fix");
+    }
+
+    @Test
+    void looksOnlyAtTheRequestedService() {
+        store("checkout-db", "checkout", chunk(0, "near", 1, 0));
+        store("gateway-tls", "gateway", chunk(0, "far", 0, 1));
+
+        assertThat(search.byMeaning(vector(1, 0), Optional.of("gateway"), 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("far");
+        assertThat(search.byMeaning(vector(1, 0), Optional.of("unknown"), 10)).isEmpty();
+    }
+
+    @Test
+    void returnsNoMoreThanTheLimit() {
+        store("checkout-db", "checkout", chunk(0, "near", 1, 0), chunk(1, "far", 0, 1));
+
+        assertThat(search.byMeaning(vector(1, 0), ANY_SERVICE, 1))
+                .extracting(FoundChunk::text)
+                .containsExactly("near");
+    }
+
+    private void store(String id, String service, EmbeddedChunk... chunks) {
+        store.replace(
+                new KnowledgeDocument(id, DocumentType.RUNBOOK, "Title of " + id, service, "content"), List.of(chunks));
+    }
+
+    private static EmbeddedChunk chunk(int position, String text, float x, float y) {
+        return new EmbeddedChunk(new Chunk(position, List.of("Mitigation", "Fix"), text), vector(x, y));
+    }
+
+    private static float[] vector(float x, float y) {
+        float[] vector = new float[DIMENSIONS];
+        vector[0] = x;
+        vector[1] = y;
+        return vector;
+    }
+}

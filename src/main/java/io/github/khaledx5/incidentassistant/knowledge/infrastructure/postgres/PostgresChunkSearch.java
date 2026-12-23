@@ -1,0 +1,46 @@
+package io.github.khaledx5.incidentassistant.knowledge.infrastructure.postgres;
+
+import io.github.khaledx5.incidentassistant.knowledge.application.ChunkSearch;
+import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * {@link ChunkSearch} in PostgreSQL.
+ *
+ * <p>There is no approximate vector index on purpose. The runbooks of one team are a few thousand
+ * chunks, which PostgreSQL compares one by one in milliseconds and without missing any. An HNSW index
+ * starts to pay off far above that, and combined with the service filter it can return too few rows.
+ */
+@Repository
+class PostgresChunkSearch implements ChunkSearch {
+
+    private static final String BY_MEANING = """
+            SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   1 - (c.embedding <=> :embedding::vector) AS score
+            FROM knowledge_chunk c
+            JOIN knowledge_document d ON d.id = c.document_id
+            WHERE :service::text IS NULL OR d.service = :service
+            ORDER BY c.embedding <=> :embedding::vector, c.id
+            LIMIT :limit
+            """;
+
+    private final JdbcClient jdbc;
+
+    PostgresChunkSearch(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public List<FoundChunk> byMeaning(float[] embedding, Optional<String> service, int limit) {
+        return jdbc.sql(BY_MEANING)
+                .param("embedding", Arrays.toString(embedding))
+                .param("service", service.orElse(null))
+                .param("limit", limit)
+                .query(FoundChunk.class)
+                .list();
+    }
+}
