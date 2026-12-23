@@ -6,6 +6,20 @@ spring:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/incidents}
     username: ${POSTGRES_USER:incidents}
     password: ${POSTGRES_PASSWORD:incidents}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      # Wait for every in-sync replica, and let the broker drop duplicates caused by client retries.
+      acks: all
+      properties:
+        enable.idempotence: true
+        spring.json.add.type.headers: false
+        # Give up quickly when the broker is unreachable, so the client is told to send again.
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
   ai:
     model:
       # Runs inside this process: no key, no cost, and no document leaves the machine.
@@ -29,8 +43,15 @@ spring:
 knowledge:
   # Most characters in one chunk. Has to stay within what the embedding model reads (256 tokens).
   max-chunk-size: 700
+  kafka:
+    # How long a request waits for the broker to confirm a document.
+    send-timeout: 5s
+    topic-partitions: 3
+    topic-replicas: 1
 
 server:
+  # There is no authentication yet, so only this machine can call the API unless this is changed.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   shutdown: graceful
 
 management:

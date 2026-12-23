@@ -13,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 @SpringBootTest(properties = "spring.ai.model.embedding=none")
-@Import({PostgresTestConfiguration.class, FakeEmbeddingConfiguration.class})
+@Import({KafkaTestConfiguration.class, PostgresTestConfiguration.class, FakeEmbeddingConfiguration.class})
 @AutoConfigureMockMvc
 class ActuatorHealthIT {
 
