@@ -1,8 +1,11 @@
 package io.github.khaledx5.incidentassistant.knowledge.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
@@ -13,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 class KnowledgeSearchTest {
 
+    private static final String QUESTION = "orders fail with SQLSTATE 53100";
     private static final float[] EMBEDDING = {1, 2};
     private static final Optional<String> SERVICE = Optional.of("checkout");
 
@@ -22,23 +26,34 @@ class KnowledgeSearchTest {
 
     @Test
     void mergesBothSearchesAndKeepsTheBest() {
-        given(embedder.embed(List.of("disk full"))).willReturn(List.of(EMBEDDING));
+        given(embedder.embed(List.of(QUESTION))).willReturn(List.of(EMBEDDING));
         given(chunks.byMeaning(EMBEDDING, SERVICE, 20)).willReturn(List.of(chunk(1), chunk(2)));
-        given(chunks.byWords("disk full", SERVICE, 20)).willReturn(List.of(chunk(3), chunk(2)));
+        given(chunks.byWords("SQLSTATE 53100", SERVICE, 20)).willReturn(List.of(chunk(3), chunk(2)));
 
-        assertThat(search.search(new SearchQuery("disk full", SERVICE, 2)))
+        assertThat(search.search(new SearchQuery(QUESTION, SERVICE, 2)))
                 .extracting(FoundChunk::id)
                 .containsExactly(2L, 1L);
     }
 
     @Test
     void asksEachSearchForAsManyChunksAsTheCallerWants() {
-        given(embedder.embed(List.of("disk full"))).willReturn(List.of(EMBEDDING));
+        given(embedder.embed(List.of(QUESTION))).willReturn(List.of(EMBEDDING));
 
-        search.search(new SearchQuery("disk full", SERVICE, 50));
+        search.search(new SearchQuery(QUESTION, SERVICE, 50));
 
         verify(chunks).byMeaning(EMBEDDING, SERVICE, 50);
-        verify(chunks).byWords("disk full", SERVICE, 50);
+        verify(chunks).byWords("SQLSTATE 53100", SERVICE, 50);
+    }
+
+    @Test
+    void searchesOnlyByMeaningWithoutAnExactToken() {
+        given(embedder.embed(List.of("orders fail"))).willReturn(List.of(EMBEDDING));
+        given(chunks.byMeaning(EMBEDDING, SERVICE, 20)).willReturn(List.of(chunk(1)));
+
+        assertThat(search.search(new SearchQuery("orders fail", SERVICE, 5)))
+                .extracting(FoundChunk::id)
+                .containsExactly(1L);
+        verify(chunks, never()).byWords(any(), any(), anyInt());
     }
 
     private static FoundChunk chunk(long id) {

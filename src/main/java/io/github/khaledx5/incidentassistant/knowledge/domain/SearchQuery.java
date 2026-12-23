@@ -19,4 +19,12 @@ public record SearchQuery(String text, Optional<String> service, int limit) {
             throw new IllegalArgumentException("limit must be at least 1");
         }
     }
+
+    /**
+     * The error codes and names in the text, separated by spaces; empty when it is only ordinary
+     * language.
+     */
+    public Optional<String> exactTokens() {
+        return Optional.of(ExactTokens.in(text)).filter(tokens -> !tokens.isEmpty());
+    }
 }

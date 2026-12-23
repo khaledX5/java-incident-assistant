@@ -9,8 +9,9 @@ import org.springframework.stereotype.Service;
 /**
  * Answers a question with the chunks of runbooks and postmortems that fit it best.
  *
- * <p>Searches by meaning and by words, and merges the two: meaning finds a runbook that describes the
- * problem in other words, words find the exact error code.
+ * <p>Always searches by meaning, which finds a runbook that describes the problem in other words. When
+ * the question contains an error code or a name, it also searches for exactly that and merges the two.
+ * Searching for the ordinary words as well made the results worse in the retrieval evaluation.
  */
 @Service
 public class KnowledgeSearch {
@@ -33,7 +34,9 @@ public class KnowledgeSearch {
         float[] embedding = embedder.embed(List.of(query.text())).getFirst();
         int candidates = Math.max(MIN_CANDIDATES, query.limit());
         List<FoundChunk> byMeaning = chunks.byMeaning(embedding, query.service(), candidates);
-        List<FoundChunk> byWords = chunks.byWords(query.text(), query.service(), candidates);
+        List<FoundChunk> byWords = query.exactTokens()
+                .map(tokens -> chunks.byWords(tokens, query.service(), candidates))
+                .orElse(List.of());
         return ReciprocalRankFusion.fuse(List.of(byMeaning, byWords)).stream()
                 .limit(query.limit())
                 .toList();
