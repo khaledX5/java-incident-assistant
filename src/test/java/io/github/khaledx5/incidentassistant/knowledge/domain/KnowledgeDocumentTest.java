@@ -50,6 +50,14 @@ class KnowledgeDocumentTest {
                 .withMessageContaining("NUL");
     }
 
+    /** Must be the same exception as for every other field: it is the one that is never retried. */
+    @Test
+    void rejectsAMissingType() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new KnowledgeDocument("checkout", null, "Title", "checkout", "text"))
+                .withMessageStartingWith("type ");
+    }
+
     @Test
     void hashesEqualVersionsEqually() {
         assertThat(document("a", "checkout", "text").contentHash())

@@ -6,7 +6,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -31,7 +30,9 @@ public record KnowledgeDocument(String id, DocumentType type, String title, Stri
 
     public KnowledgeDocument {
         requireSlug(id, "id");
-        Objects.requireNonNull(type, "type");
+        if (type == null) {
+            throw new IllegalArgumentException("type must not be missing");
+        }
         requireText(title, "title");
         requireSlug(service, "service");
         requireText(content, "content");
