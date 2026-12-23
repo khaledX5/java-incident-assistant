@@ -23,4 +23,9 @@ record AlertFired(
                 alert.description(),
                 alert.startsAt());
     }
+
+    /** @throws IllegalArgumentException when another producer sent something that is not a valid alert */
+    Alert toAlert() {
+        return new Alert(fingerprint, name, service, severity, summary, description, startsAt);
+    }
 }
