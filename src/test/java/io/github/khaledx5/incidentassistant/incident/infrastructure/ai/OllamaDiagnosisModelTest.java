@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpServer;
 import io.github.khaledx5.incidentassistant.incident.Alerts;
 import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.model.chat.client.autoconfigure.ChatClientAutoConfiguration;
+import org.springframework.ai.model.chat.observation.autoconfigure.ChatObservationAutoConfiguration;
 import org.springframework.ai.model.ollama.autoconfigure.OllamaApiAutoConfiguration;
 import org.springframework.ai.model.ollama.autoconfigure.OllamaChatAutoConfiguration;
 import org.springframework.ai.model.tool.autoconfigure.ToolCallingAutoConfiguration;
@@ -29,6 +31,10 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
 import org.springframework.boot.http.client.autoconfigure.imperative.ImperativeHttpClientAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration;
+import org.springframework.boot.micrometer.metrics.autoconfigure.MetricsAutoConfiguration;
+import org.springframework.boot.micrometer.metrics.autoconfigure.export.simple.SimpleMetricsExportAutoConfiguration;
+import org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration;
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -51,13 +57,21 @@ import tools.jackson.databind.json.JsonMapper;
     ToolCallingAutoConfiguration.class,
     OllamaApiAutoConfiguration.class,
     OllamaChatAutoConfiguration.class,
-    ChatClientAutoConfiguration.class
+    ChatClientAutoConfiguration.class,
+    ObservationAutoConfiguration.class,
+    MetricsAutoConfiguration.class,
+    CompositeMeterRegistryAutoConfiguration.class,
+    SimpleMetricsExportAutoConfiguration.class,
+    ChatObservationAutoConfiguration.class
 })
 class OllamaDiagnosisModelTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<Evidence> EVIDENCE =
             List.of(new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", 0.8));
+
+    private static final int INPUT_TOKENS = 900;
+    private static final int OUTPUT_TOKENS = 120;
 
     private static final List<String> requests = new CopyOnWriteArrayList<>();
     private static final CountDownLatch testsAreDone = new CountDownLatch(1);
@@ -70,6 +84,9 @@ class OllamaDiagnosisModelTest {
     @Autowired
     private ChatDiagnosisModel model;
 
+    @Autowired
+    private MeterRegistry meters;
+
     @DynamicPropertySource
     static void useTheFakeServer(DynamicPropertyRegistry properties) {
         properties.add(
@@ -80,6 +97,7 @@ class OllamaDiagnosisModelTest {
     @BeforeEach
     void forgetEarlierRequests() {
         requests.clear();
+        meters.clear();
     }
 
     @AfterAll
@@ -107,6 +125,18 @@ class OllamaDiagnosisModelTest {
         assertThat(request.at("/messages/1/role").asString()).isEqualTo("user");
     }
 
+    /** Recorded by Spring AI. The dashboards depend on the names, so an upgrade must not change them unnoticed. */
+    @Test
+    void countsTokensAndMeasuresHowLongTheModelTook() {
+        answer = "{\"enoughEvidence\": false}";
+
+        model.explain(Alerts.firing("f1"), EVIDENCE);
+
+        assertThat(tokens("input")).isEqualTo(INPUT_TOKENS);
+        assertThat(tokens("output")).isEqualTo(OUTPUT_TOKENS);
+        assertThat(meters.get("gen_ai.client.operation").timer().count()).isEqualTo(1);
+    }
+
     /** Kafka repeats the alert, so a second try in here would only multiply the waiting. */
     @Test
     void givesUpOnASilentModelAfterOneTry() {
@@ -116,6 +146,13 @@ class OllamaDiagnosisModelTest {
                 .isThrownBy(() -> model.explain(Alerts.firing("f1"), EVIDENCE));
 
         assertThat(requests).hasSize(1);
+    }
+
+    private double tokens(String type) {
+        return meters.get("gen_ai.client.token.usage")
+                .tag("gen_ai.token.type", type)
+                .counter()
+                .count();
     }
 
     private static HttpServer startServer() {
@@ -132,6 +169,8 @@ class OllamaDiagnosisModelTest {
                         .put("model", "qwen3:8b")
                         .put("created_at", "2026-12-24T12:00:00Z")
                         .put("done", true)
+                        .put("prompt_eval_count", INPUT_TOKENS)
+                        .put("eval_count", OUTPUT_TOKENS)
                         .set(
                                 "message",
                                 JSON.createObjectNode().put("role", "assistant").put("content", answer)));

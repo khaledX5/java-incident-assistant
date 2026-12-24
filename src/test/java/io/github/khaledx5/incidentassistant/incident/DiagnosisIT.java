@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.testcontainers.kafka.KafkaContainer;
 
 /** The path of an alert from Kafka through search and model to a stored diagnosis. */
@@ -46,6 +47,9 @@ class DiagnosisIT {
 
     @Autowired
     private KafkaContainer broker;
+
+    @Autowired
+    private MockMvcTester mvc;
 
     @Test
     void diagnosesAnAlertFromARunbook() {
@@ -79,6 +83,16 @@ class DiagnosisIT {
     @Test
     void refusesToDiagnoseWhatNoRunbookCovers() {
         assertThat(conclusionFor("CoffeeMachineEmpty")).isEqualTo(Conclusion.notEnoughEvidence());
+    }
+
+    @Test
+    void countsRefusedDiagnosesForPrometheus() {
+        conclusionFor("LiftOutOfOrder");
+
+        assertThat(mvc.get().uri("/actuator/prometheus"))
+                .hasStatusOk()
+                .bodyText()
+                .containsPattern("incident_diagnosis_seconds_count\\{[^}]*outcome=\"refused_by_gate\"");
     }
 
     private void givenRunbook(String topic, String fix) {

@@ -14,6 +14,8 @@ import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
 import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import io.github.khaledx5.incidentassistant.incident.domain.EvidenceGate;
 import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
+import io.micrometer.observation.tck.TestObservationRegistry;
+import io.micrometer.observation.tck.TestObservationRegistryAssert;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +26,9 @@ class DiagnosticianTest {
 
     private final EvidenceSearch evidenceSearch = mock();
     private final DiagnosisModel model = mock();
-    private final Diagnostician diagnostician = new Diagnostician(evidenceSearch, new EvidenceGate(0.45), model);
+    private final TestObservationRegistry observations = TestObservationRegistry.create();
+    private final Diagnostician diagnostician =
+            new Diagnostician(evidenceSearch, new EvidenceGate(0.45), model, observations);
 
     @Test
     void doesNotEvenAskTheModelOnWeakEvidence() {
@@ -33,6 +37,7 @@ class DiagnosticianTest {
         assertThat(diagnostician.diagnose(ALERT)).isEqualTo(Conclusion.notEnoughEvidence());
 
         verifyNoInteractions(model);
+        assertOutcome("refused_by_gate");
     }
 
     @Test
@@ -43,6 +48,7 @@ class DiagnosticianTest {
 
         assertThat(diagnostician.diagnose(ALERT))
                 .isEqualTo(Conclusion.diagnosed(Diagnosis.of(explanation, GOOD_EVIDENCE)));
+        assertOutcome("diagnosed");
     }
 
     @Test
@@ -51,6 +57,7 @@ class DiagnosticianTest {
         given(model.explain(ALERT, GOOD_EVIDENCE)).willReturn(new ModelAnswer.NotEnoughEvidence());
 
         assertThat(diagnostician.diagnose(ALERT)).isEqualTo(Conclusion.notEnoughEvidence());
+        assertOutcome("refused_by_model");
     }
 
     @Test
@@ -59,6 +66,7 @@ class DiagnosticianTest {
         given(model.explain(ALERT, GOOD_EVIDENCE)).willThrow(new UnusableAnswerException("not JSON", null));
 
         assertThat(diagnostician.diagnose(ALERT)).isEqualTo(Conclusion.answerRejected());
+        assertOutcome("answer_rejected");
     }
 
     @Test
@@ -67,6 +75,7 @@ class DiagnosticianTest {
         given(model.explain(ALERT, GOOD_EVIDENCE)).willReturn(explanationFrom(1, 2));
 
         assertThat(diagnostician.diagnose(ALERT)).isEqualTo(Conclusion.answerRejected());
+        assertOutcome("answer_rejected");
     }
 
     @Test
@@ -75,6 +84,15 @@ class DiagnosticianTest {
         given(model.explain(ALERT, GOOD_EVIDENCE)).willThrow(new IllegalStateException("model is down"));
 
         assertThatIllegalStateException().isThrownBy(() -> diagnostician.diagnose(ALERT));
+        assertOutcome("failed");
+    }
+
+    private void assertOutcome(String outcome) {
+        TestObservationRegistryAssert.assertThat(observations)
+                .hasObservationWithNameEqualTo("incident.diagnosis")
+                .that()
+                .hasLowCardinalityKeyValue("outcome", outcome)
+                .hasBeenStopped();
     }
 
     private static ModelAnswer.Explanation explanationFrom(Integer... sources) {

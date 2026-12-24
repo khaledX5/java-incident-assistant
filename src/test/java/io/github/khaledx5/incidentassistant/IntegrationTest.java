@@ -4,6 +4,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -18,6 +19,8 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(
         properties = {"spring.ai.model.embedding=none", "spring.ai.model.chat=none", "messaging.retry.delay=50ms"})
 @AutoConfigureMockMvc
+// Tests get no Prometheus registry otherwise.
+@AutoConfigureMetrics(export = true)
 @Import({
     KafkaTestConfiguration.class,
     PostgresTestConfiguration.class,

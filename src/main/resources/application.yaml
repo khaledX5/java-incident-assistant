@@ -108,8 +108,16 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health, prometheus
   endpoint:
     health:
       probes:
         enabled: true
+  metrics:
+    distribution:
+      # Buckets, so that Prometheus can work out percentiles.
+      percentiles-histogram:
+        "[incident.diagnosis]": true
+      # Two minutes is how long the model may take. The default stops counting apart at 30 seconds.
+      maximum-expected-value:
+        "[incident.diagnosis]": 2m

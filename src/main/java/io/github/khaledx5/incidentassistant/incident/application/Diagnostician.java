@@ -7,6 +7,8 @@ import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import io.github.khaledx5.incidentassistant.incident.domain.EvidenceGate;
 import io.github.khaledx5.incidentassistant.incident.domain.InvalidCitationException;
 import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,26 +20,45 @@ class Diagnostician {
 
     private static final Logger log = LoggerFactory.getLogger(Diagnostician.class);
 
+    private static final String OBSERVATION = "incident.diagnosis";
+    private static final String OUTCOME = "outcome";
+
     private final EvidenceSearch evidenceSearch;
     private final EvidenceGate gate;
     private final DiagnosisModel model;
+    private final ObservationRegistry observations;
 
-    Diagnostician(EvidenceSearch evidenceSearch, EvidenceGate gate, DiagnosisModel model) {
+    Diagnostician(
+            EvidenceSearch evidenceSearch, EvidenceGate gate, DiagnosisModel model, ObservationRegistry observations) {
         this.evidenceSearch = evidenceSearch;
         this.gate = gate;
         this.model = model;
+        this.observations = observations;
     }
 
     /** Fails only when there was no answer at all, so that trying again makes sense. */
     Conclusion diagnose(Alert alert) {
+        Observation observation = Observation.createNotStarted(OBSERVATION, observations);
+        // Every other end replaces this one.
+        record(DiagnosisOutcome.FAILED, observation);
+        return observation.observe(() -> diagnose(alert, observation));
+    }
+
+    private Conclusion diagnose(Alert alert, Observation observation) {
         List<Evidence> evidence = evidenceSearch.findFor(alert);
         if (!gate.isEnough(evidence)) {
+            record(DiagnosisOutcome.REFUSED_BY_GATE, observation);
             return Conclusion.notEnoughEvidence();
         }
         try {
-            return conclude(model.explain(alert, evidence), evidence);
+            Conclusion conclusion = conclude(model.explain(alert, evidence), evidence);
+            record(
+                    conclusion.diagnosis() == null ? DiagnosisOutcome.REFUSED_BY_MODEL : DiagnosisOutcome.DIAGNOSED,
+                    observation);
+            return conclusion;
         } catch (UnusableAnswerException | InvalidCitationException ex) {
             log.warn("Rejected the answer of the model for alert {}", alert.fingerprint(), ex);
+            record(DiagnosisOutcome.ANSWER_REJECTED, observation);
             return Conclusion.answerRejected();
         }
     }
@@ -47,5 +68,9 @@ class Diagnostician {
             case ModelAnswer.NotEnoughEvidence() -> Conclusion.notEnoughEvidence();
             case ModelAnswer.Explanation explanation -> Conclusion.diagnosed(Diagnosis.of(explanation, evidence));
         };
+    }
+
+    private static void record(DiagnosisOutcome outcome, Observation observation) {
+        observation.lowCardinalityKeyValue(OUTCOME, outcome.tag());
     }
 }
