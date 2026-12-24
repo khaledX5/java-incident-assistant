@@ -253,6 +253,10 @@
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
+                        <configuration>
+                            <!-- Start over, so that a build without "clean" does not count tests that are gone. -->
+                            <append>false</append>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>measure-integration-tests</id>
