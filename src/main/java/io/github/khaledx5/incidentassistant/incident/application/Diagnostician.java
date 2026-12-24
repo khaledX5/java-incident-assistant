@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 
 /** Explains an alert from what the team wrote down, or says that it cannot. */
 @Service
-class Diagnostician {
+public class Diagnostician {
 
     private static final Logger log = LoggerFactory.getLogger(Diagnostician.class);
 
@@ -37,7 +37,7 @@ class Diagnostician {
     }
 
     /** Fails only when there was no answer at all, so that trying again makes sense. */
-    Conclusion diagnose(Alert alert) {
+    public Conclusion diagnose(Alert alert) {
         Observation observation = Observation.createNotStarted(OBSERVATION, observations);
         // Every other end replaces this one.
         record(DiagnosisOutcome.FAILED, observation);

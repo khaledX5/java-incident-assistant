@@ -1,0 +1,7 @@
+[
+  {"name": "PostgresReplicationLag", "service": "checkout", "summary": "Read replica of the orders database is behind", "description": "The replica is 14 minutes behind the primary", "expected": null},
+  {"name": "KafkaControllerElectionFailed", "service": "kafka", "summary": "The Kafka cluster has no active controller", "description": "The controller quorum cannot elect a leader", "expected": null},
+  {"name": "RedisReplicaDisconnected", "service": "sessions", "summary": "The Redis replica lost its primary", "description": "master_link_status is down for 10 minutes", "expected": null},
+  {"name": "GatewayConfigInvalid", "service": "gateway", "summary": "The gateway refuses its new configuration", "description": "Reload failed: unknown directive in line 42", "expected": null},
+  {"name": "JvmDeadlockDetected", "service": "catalog", "summary": "Two threads of the catalog service wait for each other", "description": "The thread dump reports a Java-level deadlock", "expected": null}
+]

@@ -31,6 +31,11 @@ final class EvaluationData {
         return List.of(JSON.readValue(read("alerts.json"), LabelledAlert[].class));
     }
 
+    /** Alerts that no document covers, although there are documents about the same technology. */
+    static List<LabelledAlert> nearMisses() {
+        return List.of(JSON.readValue(read("near-misses.json"), LabelledAlert[].class));
+    }
+
     private static String read(String name) {
         try (InputStream file = EvaluationData.class.getResourceAsStream("/evaluation/" + name)) {
             if (file == null) {

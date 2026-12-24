@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import io.github.khaledx5.incidentassistant.knowledge.domain.MarkdownChunker;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +39,18 @@ class EvaluationDataTest {
         assertThat(EvaluationData.questions())
                 .allSatisfy(question -> assertThat(question.expected().isEmpty())
                         .isEqualTo(question.kind() == Question.Kind.NOT_COVERED));
+    }
+
+    /** Otherwise the evaluation would ask for something that a model may not know. */
+    @Test
+    void expectsOnlyCausesAndFixesThatTheDocumentsMention() {
+        Map<String, String> documents = EvaluationData.documents().stream()
+                .collect(Collectors.toMap(KnowledgeDocument::id, KnowledgeDocument::content));
+
+        assertThat(EvaluationData.alerts()).filteredOn(LabelledAlert::isCovered).allSatisfy(alert -> {
+            assertThat(alert.explains(documents.get(alert.expected()))).isTrue();
+            assertThat(alert.fixes(documents.get(alert.expected()))).isTrue();
+        });
     }
 
     private static Stream<String> sectionsOf(KnowledgeDocument document, MarkdownChunker chunker) {
