@@ -3,7 +3,12 @@
 #   docker compose up -d --wait
 #   docker compose down        (add -v to also delete the data volume)
 #
-# With Jaeger to look at traces, on http://localhost:16686:
+# Everything in containers, the service on http://localhost:8080 and Jaeger on http://localhost:16686.
+# The chat model still comes from an Ollama on this machine. The first start downloads the embedding model.
+#
+#   docker compose --profile app up -d --build --wait
+#
+# Only the infrastructure and Jaeger, for a service that runs in the IDE:
 #
 #   docker compose --profile tracing up -d --wait
 #
@@ -65,10 +70,44 @@ services:
   jaeger:
     # Keeps traces in memory only.
     image: jaegertracing/jaeger:2.23.0
-    profiles: ["tracing"]
+    profiles: ["app", "tracing"]
     ports:
       - "127.0.0.1:16686:16686"
       - "127.0.0.1:4318:4318"
 
+  app:
+    build: .
+    image: java-incident-assistant
+    profiles: ["app"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Inside the container only; the port above is bound to localhost.
+      SERVER_ADDRESS: 0.0.0.0
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/incidents
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-incidents}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    extra_hosts:
+      # Docker Desktop knows this name already, Docker on Linux does not.
+      - "host.docker.internal:host-gateway"
+    mem_limit: 1536m
+    volumes:
+      - embedding-model:/var/cache/incident-assistant
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # The first start downloads about 300 MB for the embedding model.
+      start_period: 5m
+
 volumes:
   postgres-data:
+  embedding-model:

@@ -54,3 +54,19 @@ jobs:
             target/surefire-reports/
             target/failsafe-reports/
           retention-days: 7
+
+  container:
+    name: Start the image with its infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build and wait until everything is healthy
+        run: docker compose --profile app up --detach --build --wait
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose --profile app logs --tail 200
