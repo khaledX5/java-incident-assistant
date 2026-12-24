@@ -39,9 +39,15 @@ public class Diagnostician {
     /** Fails only when there was no answer at all, so that trying again makes sense. */
     public Conclusion diagnose(Alert alert) {
         Observation observation = Observation.createNotStarted(OBSERVATION, observations);
-        // Every other end replaces this one.
-        record(DiagnosisOutcome.FAILED, observation);
-        return observation.observe(() -> diagnose(alert, observation));
+        return observation.observe(() -> {
+            try {
+                return diagnose(alert, observation);
+            } catch (RuntimeException | Error ex) {
+                // Not set up front: a running diagnosis would be counted as a failed one.
+                record(DiagnosisOutcome.FAILED, observation);
+                throw ex;
+            }
+        });
     }
 
     private Conclusion diagnose(Alert alert, Observation observation) {

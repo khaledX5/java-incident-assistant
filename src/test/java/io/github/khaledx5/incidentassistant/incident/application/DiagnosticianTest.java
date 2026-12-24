@@ -87,6 +87,19 @@ class DiagnosticianTest {
         assertOutcome("failed");
     }
 
+    @Test
+    void hasNoOutcomeWhileItIsRunning() {
+        given(evidenceSearch.findFor(ALERT)).willAnswer(call -> {
+            assertThat(observations.getCurrentObservation().getContext().getLowCardinalityKeyValue("outcome"))
+                    .isNull();
+            return List.of();
+        });
+
+        diagnostician.diagnose(ALERT);
+
+        assertOutcome("refused_by_gate");
+    }
+
     private void assertOutcome(String outcome) {
         TestObservationRegistryAssert.assertThat(observations)
                 .hasObservationWithNameEqualTo("incident.diagnosis")
