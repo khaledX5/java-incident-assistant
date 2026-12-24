@@ -1,0 +1,369 @@
+/* The rules behind these values are in DESIGN.md. */
+
+@font-face {
+    font-family: "Schibsted Grotesk";
+    src: url("fonts/schibsted-grotesk.woff2") format("woff2");
+    font-weight: 400 900;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: light dark;
+    --ground: light-dark(#dedad3, #211b20);
+    --ink: light-dark(#2a2027, #efe8ec);
+    --muted: light-dark(#594c54, #bcaeb7);
+    --strip: light-dark(#35202f, #120d11);
+    --strip-ink: #f3edf0;
+    --strip-hover: light-dark(#4a3042, #2d2229);
+    --claim: light-dark(#f8f7f4, #2f272d);
+    --label: light-dark(#7e3a4c, #e8a3b3);
+    --source: light-dark(#c9d3c4, #34423a);
+    --source-ink: light-dark(#1e2a20, #dfe9dc);
+    --thread: light-dark(#9b4a5e, #c9788c);
+    --code: light-dark(#e4dfda, #443a41);
+    --page: 1440px;
+    --gutter: clamp(16px, 4vw, 56px);
+    --thread-room: clamp(56px, 9vw, 140px);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 17px/1.45 "Schibsted Grotesk", system-ui, sans-serif;
+}
+
+a {
+    color: var(--label);
+}
+
+:focus-visible {
+    outline: 3px solid var(--thread);
+    outline-offset: 2px;
+}
+
+code {
+    /* In one piece on one line, and only broken when it is longer than the line. */
+    display: inline-block;
+    max-width: 100%;
+    padding: 0 0.35em;
+    background: var(--code);
+    font: 600 0.88em ui-monospace, Consolas, monospace;
+    overflow-wrap: anywhere;
+}
+
+/* The attribute "hidden" does nothing on an SVG. */
+.marks {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+/* The strip of incidents. The open one is cut out of it and becomes part of the page. */
+
+nav {
+    display: flex;
+    overflow-x: auto;
+    /* Lines the names up with the text below them, also when the screen is wider than the page. */
+    padding-inline: calc(max(var(--gutter), (100% - var(--page)) / 2 + var(--gutter)) - 16px);
+    background: var(--strip);
+    scrollbar-color: var(--strip-hover) transparent;
+    scrollbar-width: thin;
+}
+
+nav a {
+    flex: none;
+    max-width: 300px;
+    padding: 14px 16px;
+    color: var(--strip-ink);
+    text-decoration: none;
+    transition: background-color 150ms;
+}
+
+nav a:hover {
+    background: var(--strip-hover);
+}
+
+nav a:focus-visible {
+    outline-color: var(--strip-ink);
+    outline-offset: -5px;
+}
+
+nav a[aria-current] {
+    background: var(--ground);
+    box-shadow: inset 0 4px var(--thread);
+    color: var(--ink);
+}
+
+nav a[aria-current]:focus-visible {
+    outline-color: var(--thread);
+}
+
+nav strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+nav span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+nav svg {
+    width: 20px;
+    height: 10px;
+}
+
+#connection:not(:empty) {
+    margin: 0;
+    padding: 12px var(--gutter);
+    background: var(--label);
+    color: var(--claim);
+}
+
+main {
+    max-width: var(--page);
+    margin-inline: auto;
+    padding: 36px var(--gutter) 64px;
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(30px, 4.4vw, 46px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+
+h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+h3 {
+    margin: 0 0 6px;
+    color: var(--label);
+    font-size: 15px;
+}
+
+.about {
+    max-width: 75ch;
+    margin: 4px 0 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+h1 + .about {
+    margin-top: 10px;
+}
+
+.note {
+    max-width: 60ch;
+    font-size: 20px;
+}
+
+/* The map: sources, room for the threads, claims. */
+
+.map {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 300px) var(--thread-room) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 14px;
+    margin-top: 36px;
+}
+
+.map > h2:nth-of-type(2),
+.claims {
+    grid-column: 3;
+}
+
+.sources,
+.claims {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sources {
+    grid-row: 2;
+    justify-content: space-around;
+}
+
+.claims {
+    grid-row: 2;
+}
+
+.source,
+.claim {
+    padding: 18px 22px;
+    overflow-wrap: anywhere;
+    transition: opacity 150ms;
+}
+
+.source {
+    background: var(--source);
+    color: var(--source-ink);
+}
+
+.source strong {
+    display: block;
+    font-size: 18px;
+    line-height: 1.3;
+}
+
+.claim {
+    background: var(--claim);
+}
+
+.claim p {
+    margin: 0;
+    font-size: 18px;
+}
+
+.claim:first-child p {
+    font-size: clamp(20px, 1.9vw, 24px);
+    line-height: 1.38;
+}
+
+.threads {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.threads path {
+    fill: none;
+    stroke: var(--thread);
+    stroke-width: 3;
+    transition: opacity 150ms;
+}
+
+.map[data-pointed] :is(.source, .claim, path):not([data-related]) {
+    opacity: 0.25;
+}
+
+/* Every claim names its sources in text as well: read aloud on wide screens, shown on narrow ones. */
+.from {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Without a diagnosis there are no threads, only what is known and the gap next to it. */
+
+.gap {
+    grid-row: 2;
+    display: grid;
+    align-content: center;
+    min-height: 180px;
+    padding: 18px 22px;
+    border: 3px dashed var(--muted);
+    color: var(--muted);
+}
+
+.claim:first-child .next {
+    margin-top: 14px;
+    font-size: 18px;
+    color: var(--muted);
+}
+
+@media (max-width: 760px) {
+    main {
+        padding-top: 24px;
+    }
+
+    .map {
+        display: block;
+        margin-top: 28px;
+    }
+
+    .map > h2,
+    .sources,
+    .threads {
+        display: none;
+    }
+
+    .gap {
+        min-height: 0;
+        margin-bottom: 14px;
+    }
+
+    .claim {
+        padding: 18px;
+    }
+
+    .claim:has(.from) {
+        padding-bottom: 0;
+    }
+
+    .from {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 16px -18px 0;
+        padding: 0;
+        clip-path: none;
+        list-style: none;
+    }
+
+    .from li {
+        position: relative;
+        padding: 12px 18px 12px 44px;
+        background: var(--source);
+        color: var(--source-ink);
+        font-size: 15px;
+    }
+
+    /* The thread, reduced to the short way from the claim to the source below it. */
+    .from li::before {
+        content: "";
+        position: absolute;
+        top: -10px;
+        left: 22px;
+        width: 12px;
+        height: 32px;
+        border: solid var(--thread);
+        border-width: 0 0 3px 3px;
+        border-bottom-left-radius: 10px;
+    }
+
+    .from li + li::before {
+        top: 0;
+        height: 22px;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .threads[data-new] path {
+        stroke-dasharray: 1;
+        animation: draw 600ms ease-out backwards;
+    }
+
+    @keyframes draw {
+        from {
+            stroke-dashoffset: 1;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}

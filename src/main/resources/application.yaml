@@ -1,6 +1,12 @@
 spring:
   application:
     name: incident-assistant
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # The browser asks whether a file of the page changed, instead of guessing how long it is good for.
+          no-cache: true
   datasource:
     # Matches compose.yaml.
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/incidents}

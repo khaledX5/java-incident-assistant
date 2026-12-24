@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Incidents</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="page.css">
+    <script type="module" src="page.js"></script>
+</head>
+<body>
+    <!-- The marks are small versions of the map: a source that leads to a claim, or a source that leads nowhere. -->
+    <svg class="marks" aria-hidden="true">
+        <symbol id="mark-diagnosed" viewBox="0 0 20 10">
+            <circle cx="4" cy="5" r="3.5" fill="currentColor"/>
+            <path d="M4 5H16" stroke="currentColor" stroke-width="2"/>
+            <circle cx="16" cy="5" r="3.5" fill="currentColor"/>
+        </symbol>
+        <symbol id="mark-pending" viewBox="0 0 20 10">
+            <circle cx="4" cy="5" r="3.5" fill="currentColor"/>
+            <path d="M9 5H20" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2.5"/>
+        </symbol>
+        <symbol id="mark-not-enough-evidence" viewBox="0 0 20 10">
+            <circle cx="4" cy="5" r="2.75" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="16" cy="5" r="2.75" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        </symbol>
+        <symbol id="mark-answer-rejected" viewBox="0 0 20 10">
+            <path d="M6 1L14 9M14 1L6 9" stroke="currentColor" stroke-width="2"/>
+        </symbol>
+    </svg>
+
+    <nav id="incidents" aria-label="Latest incidents"></nav>
+    <p id="connection" role="status"></p>
+    <main id="incident">
+        <p class="note">Loading incidents.</p>
+        <noscript><p class="note">This page needs JavaScript. The same data is at <a href="/api/v1/incidents">/api/v1/incidents</a>.</p></noscript>
+    </main>
+</body>
+</html>
