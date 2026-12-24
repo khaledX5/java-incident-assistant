@@ -3,6 +3,13 @@
 #   docker compose up -d --wait
 #   docker compose down        (add -v to also delete the data volume)
 #
+# With Jaeger to look at traces, on http://localhost:16686:
+#
+#   docker compose --profile tracing up -d --wait
+#
+# The service sends its traces there when it is started with
+# MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://localhost:4318/v1/traces
+#
 # Ports are bound to localhost only: these are development settings without authentication
 # on Kafka and with a default database password.
 
@@ -54,6 +61,14 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  jaeger:
+    # Keeps traces in memory only.
+    image: jaegertracing/jaeger:2.23.0
+    profiles: ["tracing"]
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
 
 volumes:
   postgres-data:

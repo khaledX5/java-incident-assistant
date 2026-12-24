@@ -30,6 +30,11 @@ spring:
       properties:
         spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
         spring.json.use.type.headers: false
+    # Carries the trace of the webhook in the message headers, so the diagnosis shows up in the same trace.
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
   http:
     clients:
       connect-timeout: 2s
@@ -113,6 +118,11 @@ management:
     health:
       probes:
         enabled: true
+  tracing:
+    sampling:
+      # Every request: there are few alerts, and the one trace somebody needs must not be missing.
+      # Traces are only sent when an address is set, see the jaeger service in compose.yaml.
+      probability: 1.0
   metrics:
     distribution:
       # Buckets, so that Prometheus can work out percentiles.
