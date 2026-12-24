@@ -93,18 +93,21 @@ Measured on 16 sample documents, with alerts and questions written for this proj
 | Words only | 0.74 | 0.58 |
 | **Both, words only for exact tokens such as error codes** | **0.90** | **0.81** |
 
-**Answers of `qwen3:8b`** (25 alerts, one run, on demand with `./mvnw test -Dtest=AnswerEvaluation`):
+**Answers of `qwen3:8b`** (35 alerts, one run, on demand with `./mvnw test -Dtest=AnswerEvaluation`):
 
 | Alerts | Result |
 | --- | --- |
-| 12 with a matching runbook | 12 diagnosed from the right document; 11 with the right fix, 8 with the right cause as well |
+| 12 with a matching runbook | 12 diagnosed from the right document with the right fix, 11 with the right cause as well |
 | 8 that no document covers | 8 refused |
-| 5 near misses: a known technology, another problem | 5 refused |
+| 15 near misses: a known technology, another problem | 15 refused |
 
-Read these numbers with care. The samples are few and my own, and the search, the gate and the prompt were
-tuned on the same samples, so expect less on other documents. Where the cause is wrong, the model mostly
-repeats the symptoms. In one case (`KafkaGroupRebalancing`) the search is to blame: it finds the symptoms of
-the right runbook but not its fix.
+The largest step came from what the model is shown. The five closest passages of any document gave 8 fully
+right answers, and one near miss was explained with a runbook that had nothing to do with it. Sometimes the
+fix was not among the five, and passages of several documents were mixed into one story. Now the model gets
+the best matching document, and only that one.
+
+Read these numbers with care. The samples are few and my own, and the search, the gate, the prompt and the
+choice of passages were made on the same samples, so expect less on other documents.
 
 ## Decisions and their price
 
@@ -114,6 +117,7 @@ the right runbook but not its fix.
 | Retry in place, then a dead-letter topic | an old version of a document must never overwrite a newer one | a failing message holds up its partition for about 13 seconds |
 | Embeddings inside the process (ONNX) | no key, no cost, and the search can be measured in CI | a smaller model and more memory |
 | Vectors and full text in PostgreSQL | one database, and exact comparison is fast enough for thousands of passages | needs an index at a much larger size |
+| Explain an alert from one document | several were mixed into wrong answers | a problem described in two runbooks gets only one of them |
 | Reject the whole answer for one invented source | who invents one source cannot be trusted with the others | some good answers are lost |
 | One service, split into `knowledge` and `incident` with ports and adapters | one team and one database | both parts scale together |
 | A page without a framework | one list and one map, no second toolchain | a larger interface would need one |
@@ -122,6 +126,8 @@ the right runbook but not its fix.
 
 - The citation check proves that a passage exists, **not that it supports the claim**. A person has to read it,
   which is why the page puts both side by side.
+- The model gets at most ten passages of a document. Of a longer one, a part that hardly resembles the alert is
+  left out, and that can be the fix. Short runbooks, one per problem, work best.
 - There is no authentication. All ports are bound to localhost; put a proxy with a login in front before
   sharing it.
 - Whoever can write runbooks is trusted. Instructions hidden in a runbook were ignored in a test, which is no
