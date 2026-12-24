@@ -17,4 +17,10 @@ public interface ChunkSearch {
      * @param embedding the embedding of the whole question, to tell how similar each chunk is to it
      */
     List<FoundChunk> byWords(String text, float[] embedding, Optional<String> service, int limit);
+
+    /**
+     * The document a chunk comes from, in reading order. When it has more chunks than the limit, the chunk
+     * itself is kept and then those closest in meaning. The score is the similarity.
+     */
+    List<FoundChunk> documentOf(FoundChunk chunk, float[] embedding, int limit);
 }

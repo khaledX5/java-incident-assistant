@@ -28,7 +28,7 @@ class KnowledgeEvidenceSearch implements EvidenceSearch {
 
     @Override
     public List<Evidence> findFor(Alert alert) {
-        return knowledge.search(new SearchQuery(alert.text(), ANY_SERVICE, passages)).stream()
+        return knowledge.searchDocument(new SearchQuery(alert.text(), ANY_SERVICE, passages)).stream()
                 .map(KnowledgeEvidenceSearch::evidence)
                 .toList();
     }

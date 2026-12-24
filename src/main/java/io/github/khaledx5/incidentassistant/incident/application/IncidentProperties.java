@@ -8,11 +8,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record IncidentProperties(@DefaultValue EvidenceSettings evidence) {
 
     /**
-     * @param passages most passages to base a diagnosis on
+     * @param passages most passages of a document to base a diagnosis on
      * @param minSimilarity how similar the closest passage has to be to the alert. Depends on the
      *     embedding model, so measure it again after changing that.
      */
     public record EvidenceSettings(
-            @DefaultValue("5") int passages,
+            @DefaultValue("10") int passages,
             @DefaultValue("0.45") double minSimilarity) {}
 }

@@ -3,6 +3,8 @@ package io.github.khaledx5.incidentassistant.knowledge.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -54,6 +56,26 @@ class KnowledgeSearchTest {
                 .extracting(FoundChunk::id)
                 .containsExactly(1L);
         verify(chunks, never()).byWords(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void returnsTheDocumentOfTheBestChunk() {
+        given(embedder.embed(List.of("orders fail"))).willReturn(List.of(EMBEDDING));
+        given(chunks.byMeaning(EMBEDDING, SERVICE, 20)).willReturn(List.of(chunk(2), chunk(7)));
+        given(chunks.documentOf(any(), eq(EMBEDDING), eq(3))).willReturn(List.of(chunk(1), chunk(2)));
+
+        assertThat(search.searchDocument(new SearchQuery("orders fail", SERVICE, 3)))
+                .extracting(FoundChunk::id)
+                .containsExactly(1L, 2L);
+        verify(chunks).documentOf(argThat(best -> best.id() == 2), eq(EMBEDDING), eq(3));
+    }
+
+    @Test
+    void returnsNoDocumentWhenNothingWasFound() {
+        given(embedder.embed(List.of("orders fail"))).willReturn(List.of(EMBEDDING));
+
+        assertThat(search.searchDocument(new SearchQuery("orders fail", SERVICE, 3)))
+                .isEmpty();
     }
 
     private static FoundChunk chunk(long id) {

@@ -60,7 +60,7 @@ spring:
         temperature: 0
         # Reasoning first makes an answer several times slower, and can break the requested JSON.
         think: false
-        # Room for the instructions, five passages and a long alert.
+        # Room for the instructions, ten passages and a long alert.
         num-ctx: 8192
         # Stops an answer that never ends.
         num-predict: 1024
@@ -90,8 +90,8 @@ knowledge:
 
 incident:
   evidence:
-    # Most passages to base a diagnosis on.
-    passages: 5
+    # Most passages of the best matching document to base a diagnosis on. Only a long one has more.
+    passages: 10
     # How similar the closest passage has to be to the alert, otherwise the answer is "not enough evidence".
     # In the evaluation the sample alerts with a runbook reach 0.50 or more and the others 0.40 at most.
     min-similarity: 0.45

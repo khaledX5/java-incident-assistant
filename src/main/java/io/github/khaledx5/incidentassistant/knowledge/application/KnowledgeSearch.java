@@ -31,7 +31,26 @@ public class KnowledgeSearch {
     }
 
     public List<FoundChunk> search(SearchQuery query) {
-        float[] embedding = embedder.embed(List.of(query.text())).getFirst();
+        return search(query, embed(query));
+    }
+
+    /**
+     * The document with the chunk that fits best, in reading order. A question often resembles only the
+     * part of a runbook that describes the problem, and not the part that says what to do about it.
+     */
+    public List<FoundChunk> searchDocument(SearchQuery query) {
+        float[] embedding = embed(query);
+        return search(query, embedding).stream()
+                .findFirst()
+                .map(best -> chunks.documentOf(best, embedding, query.limit()))
+                .orElse(List.of());
+    }
+
+    private float[] embed(SearchQuery query) {
+        return embedder.embed(List.of(query.text())).getFirst();
+    }
+
+    private List<FoundChunk> search(SearchQuery query, float[] embedding) {
         int candidates = Math.max(MIN_CANDIDATES, query.limit());
         List<FoundChunk> byMeaning = chunks.byMeaning(embedding, query.service(), candidates);
         List<FoundChunk> byWords = query.exactTokens()

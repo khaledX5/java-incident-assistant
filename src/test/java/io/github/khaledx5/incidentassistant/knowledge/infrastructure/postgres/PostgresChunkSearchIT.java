@@ -133,6 +133,39 @@ class PostgresChunkSearchIT {
                 .isCloseTo(similarity, within(1e-6));
     }
 
+    @Test
+    void returnsTheDocumentOfAChunkInReadingOrder() {
+        store(
+                "checkout-db",
+                "checkout",
+                chunk(0, "symptoms", 0, 1),
+                chunk(1, "diagnosis", 1, 1),
+                chunk(2, "fix", 1, 0));
+        store("gateway-tls", "gateway", chunk(0, "other document", 1, 0));
+        FoundChunk symptoms =
+                search.byWords("symptoms", vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(search.documentOf(symptoms, vector(1, 0), 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("symptoms", "diagnosis", "fix");
+    }
+
+    @Test
+    void keepsTheChunkItselfAndTheClosestOnesOfALongDocument() {
+        store(
+                "checkout-db",
+                "checkout",
+                chunk(0, "symptoms", 0, 1),
+                chunk(1, "diagnosis", 1, 1),
+                chunk(2, "fix", 1, 0));
+        FoundChunk symptoms =
+                search.byWords("symptoms", vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(search.documentOf(symptoms, vector(1, 0), 2))
+                .extracting(FoundChunk::text)
+                .containsExactly("symptoms", "fix");
+    }
+
     /** None of these may reach PostgreSQL as search operators. */
     @ParameterizedTest
     @ValueSource(strings = {"the and of", "!!! & | ()", "'; DROP TABLE knowledge_chunk; --", "a:* <-> 'b", "C:\\tmp"})

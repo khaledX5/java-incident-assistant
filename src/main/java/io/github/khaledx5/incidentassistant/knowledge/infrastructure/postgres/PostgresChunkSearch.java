@@ -45,6 +45,22 @@ class PostgresChunkSearch implements ChunkSearch {
             LIMIT :limit
             """;
 
+    private static final String DOCUMENT_OF = """
+            WITH closest AS (
+                SELECT id, document_id, position, section, content,
+                       1 - (embedding <=> :embedding::vector) AS similarity
+                FROM knowledge_chunk
+                WHERE document_id = :documentId
+                ORDER BY id = :chunkId DESC, embedding <=> :embedding::vector, id
+                LIMIT :limit
+            )
+            SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   c.similarity, c.similarity AS score
+            FROM closest c
+            JOIN knowledge_document d ON d.id = c.document_id
+            ORDER BY c.position
+            """;
+
     private final JdbcClient jdbc;
 
     PostgresChunkSearch(JdbcClient jdbc) {
@@ -67,6 +83,17 @@ class PostgresChunkSearch implements ChunkSearch {
                 .param("text", text)
                 .param("embedding", Arrays.toString(embedding))
                 .param("service", service.orElse(null))
+                .param("limit", limit)
+                .query(FoundChunk.class)
+                .list();
+    }
+
+    @Override
+    public List<FoundChunk> documentOf(FoundChunk chunk, float[] embedding, int limit) {
+        return jdbc.sql(DOCUMENT_OF)
+                .param("documentId", chunk.documentId())
+                .param("chunkId", chunk.id())
+                .param("embedding", Arrays.toString(embedding))
                 .param("limit", limit)
                 .query(FoundChunk.class)
                 .list();

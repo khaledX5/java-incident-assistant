@@ -49,4 +49,18 @@ class EvidenceGateEvaluationIT {
             }
         }));
     }
+
+    /** A cause or a fix that the model was not shown cannot be in its answer. */
+    @Test
+    void showsTheDiagnosisAndTheFixOfTheRightRunbook() {
+        EvaluationData.documents().forEach(indexer::index);
+
+        assertSoftly(softly -> EvaluationData.alerts().stream()
+                .filter(LabelledAlert::isCovered)
+                .forEach(alert -> softly.assertThat(evidenceSearch.findFor(alert.toAlert()))
+                        .as("evidence for " + alert.name())
+                        .filteredOn(passage -> passage.documentId().equals(alert.expected()))
+                        .extracting(Evidence::section)
+                        .contains("Diagnosis", "Mitigation")));
+    }
 }
