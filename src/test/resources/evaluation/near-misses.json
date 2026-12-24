@@ -3,5 +3,15 @@
   {"name": "KafkaControllerElectionFailed", "service": "kafka", "summary": "The Kafka cluster has no active controller", "description": "The controller quorum cannot elect a leader", "expected": null},
   {"name": "RedisReplicaDisconnected", "service": "sessions", "summary": "The Redis replica lost its primary", "description": "master_link_status is down for 10 minutes", "expected": null},
   {"name": "GatewayConfigInvalid", "service": "gateway", "summary": "The gateway refuses its new configuration", "description": "Reload failed: unknown directive in line 42", "expected": null},
-  {"name": "JvmDeadlockDetected", "service": "catalog", "summary": "Two threads of the catalog service wait for each other", "description": "The thread dump reports a Java-level deadlock", "expected": null}
+  {"name": "JvmDeadlockDetected", "service": "catalog", "summary": "Two threads of the catalog service wait for each other", "description": "The thread dump reports a Java-level deadlock", "expected": null},
+  {"name": "PostgresDeadlockDetected", "service": "checkout", "summary": "Order updates are aborted by the database", "description": "ERROR: deadlock detected, SQLSTATE 40P01", "expected": null},
+  {"name": "PostgresPasswordExpired", "service": "checkout", "summary": "checkout cannot log in to the orders database", "description": "FATAL: password authentication failed for user checkout", "expected": null},
+  {"name": "KafkaTopicAuthorizationFailed", "service": "orders", "summary": "order-service may not read its topic", "description": "TopicAuthorizationException: not authorized to access topics: [orders]", "expected": null},
+  {"name": "KafkaMessageTooLarge", "service": "orders", "summary": "Large orders cannot be published", "description": "RecordTooLargeException: the message is 1.4 MB after serialization", "expected": null},
+  {"name": "RedisConnectionRefused", "service": "sessions", "summary": "The login service cannot reach Redis", "description": "Connection refused on port 6379", "expected": null},
+  {"name": "RedisSlowCommands", "service": "sessions", "summary": "Commands to Redis take longer than 200 ms", "description": "SLOWLOG shows SORT on a list with 2 million entries", "expected": null},
+  {"name": "GatewayUpstreamTimeout", "service": "gateway", "summary": "Requests to the reports API end in 504", "description": "The upstream did not answer within 60 seconds", "expected": null},
+  {"name": "PodImagePullFailed", "service": "catalog", "summary": "Pod catalog-7c1e does not start", "description": "ImagePullBackOff: tag 2.4.1 not found in the registry", "expected": null},
+  {"name": "JvmMetaspaceClassLeak", "service": "catalog", "summary": "Loaded classes of the catalog service grow without end", "description": "180000 loaded classes, 9000 a day ago", "expected": null},
+  {"name": "PaymentWebhookSignatureInvalid", "service": "payments", "summary": "Notifications of the payment provider are rejected", "description": "The signature of the webhook does not match", "expected": null}
 ]
