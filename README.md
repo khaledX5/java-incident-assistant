@@ -1,0 +1,152 @@
+# java-incident-assistant
+
+[![CI](https://github.com/khaledX5/java-incident-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/khaledX5/java-incident-assistant/actions/workflows/ci.yml)
+
+An on-call assistant. It receives an alert from Prometheus Alertmanager, searches the runbooks and
+postmortems of the team, and answers with a likely cause and the next steps. **Every claim names the passage
+it comes from.** When the documents do not explain the alert, it says "not enough evidence" and does not guess.
+
+![An alert with its likely cause and three steps, each connected by a line to the runbook passage it comes from](docs/incident-page.png)
+
+Everything runs on one machine: the language model (Ollama), the embeddings, and the documents never leave it.
+
+## How it works
+
+```mermaid
+flowchart TB
+    docs[Runbooks and postmortems] -->|HTTP| k1[[Kafka: documents]]
+    k1 --> index[Split by heading and embed]
+    index --> db[(PostgreSQL + pgvector)]
+    am[Alertmanager] -->|webhook| k2[[Kafka: alerts]]
+    k2 --> search[Search by meaning and exact words]
+    db --> search
+    search --> gate{Close enough?}
+    gate -->|no| none[Not enough evidence]
+    gate -->|yes| model[Language model]
+    model --> check{Are all cited passages real?}
+    check -->|no| rejected[Answer rejected]
+    check -->|yes| done[Diagnosis]
+```
+
+There are three chances to say no, and two of them are plain code:
+
+1. **Evidence gate.** If the closest passage is not similar enough, the model is not even asked.
+2. **The model** may answer that the passages do not explain the alert.
+3. **Citation check.** An answer that cites a passage the model was not given is thrown away as a whole.
+
+## Try it
+
+Needs Docker and [Ollama](https://ollama.com). The model needs about 6 GB of memory.
+
+```bash
+ollama pull qwen3:8b
+docker compose --profile app up -d --build --wait
+```
+
+The first start downloads the embedding model and takes a few minutes. Then give it something to know, and an
+alert to explain:
+
+```bash
+curl -X PUT http://localhost:8080/api/v1/documents/orders-lag -H 'Content-Type: application/json' -d '{
+  "type": "RUNBOOK", "title": "Orders consumer falls behind", "service": "orders",
+  "content": "## Diagnosis\nConsumer lag grows when one slow query blocks the orders consumer.\n\n## Mitigation\nCancel the slow query, then add consumers up to the number of partitions."
+}'
+
+curl -X POST http://localhost:8080/api/v1/alerts -H 'Content-Type: application/json' -d '{
+  "alerts": [{
+    "status": "firing", "fingerprint": "demo-1", "startsAt": "2026-01-01T12:00:00Z",
+    "labels": {"alertname": "KafkaConsumerLagHigh", "service": "orders", "severity": "critical"},
+    "annotations": {"summary": "Consumer lag of orders is 50000 and growing"}
+  }]
+}'
+```
+
+| Open | To see |
+| --- | --- |
+| http://localhost:8080 | incidents and the evidence behind them |
+| http://localhost:16686 | the trace of an alert, from the webhook to the diagnosis (Jaeger) |
+| http://localhost:8080/actuator/prometheus | latency, tokens, and how often a diagnosis was refused |
+
+To use it for real, point a webhook receiver of Alertmanager at `/api/v1/alerts` and set `max_alerts` to 1000
+or less. On Linux, see the note about Ollama in [compose.yaml](compose.yaml).
+
+## API
+
+| Request | |
+| --- | --- |
+| `PUT /api/v1/documents/{id}` | add or replace a runbook or postmortem (Markdown) |
+| `POST /api/v1/alerts` | Alertmanager webhook |
+| `GET /api/v1/incidents?limit=20` | the latest incidents |
+| `GET /api/v1/incidents/{id}` | one incident with its diagnosis |
+
+Finished diagnoses are also published to Kafka for other systems. Errors are RFC 9457 problem documents.
+
+## How good is it?
+
+Measured on 16 sample documents, with alerts and questions written for this project.
+
+**Finding the right passage** (25 questions, runs in CI and fails the build when it gets worse):
+
+| Search | Recall@5 | MRR@10 |
+| --- | --- | --- |
+| Meaning only | 0.86 | 0.77 |
+| Words only | 0.74 | 0.58 |
+| **Both, words only for exact tokens such as error codes** | **0.90** | **0.81** |
+
+**Answers of `qwen3:8b`** (25 alerts, one run, on demand with `./mvnw test -Dtest=AnswerEvaluation`):
+
+| Alerts | Result |
+| --- | --- |
+| 12 with a matching runbook | 12 diagnosed from the right document; 11 with the right fix, 8 with the right cause as well |
+| 8 that no document covers | 8 refused |
+| 5 near misses: a known technology, another problem | 5 refused |
+
+Read these numbers with care. The samples are few and my own, and the search, the gate and the prompt were
+tuned on the same samples, so expect less on other documents. Where the cause is wrong, the model mostly
+repeats the symptoms. In one case (`KafkaGroupRebalancing`) the search is to blame: it finds the symptoms of
+the right runbook but not its fix.
+
+## Decisions and their price
+
+| Decision | Why | Price |
+| --- | --- | --- |
+| Kafka between HTTP and the slow work | alerts come in bursts, and an answer takes seconds | the answer comes later, the page has to ask for it |
+| Retry in place, then a dead-letter topic | an old version of a document must never overwrite a newer one | a failing message holds up its partition for about 13 seconds |
+| Embeddings inside the process (ONNX) | no key, no cost, and the search can be measured in CI | a smaller model and more memory |
+| Vectors and full text in PostgreSQL | one database, and exact comparison is fast enough for thousands of passages | needs an index at a much larger size |
+| Reject the whole answer for one invented source | who invents one source cannot be trusted with the others | some good answers are lost |
+| One service, split into `knowledge` and `incident` with ports and adapters | one team and one database | both parts scale together |
+| A page without a framework | one list and one map, no second toolchain | a larger interface would need one |
+
+## Known limits
+
+- The citation check proves that a passage exists, **not that it supports the claim**. A person has to read it,
+  which is why the page puts both side by side.
+- There is no authentication. All ports are bound to localhost; put a proxy with a login in front before
+  sharing it.
+- Whoever can write runbooks is trusted. Instructions hidden in a runbook were ignored in a test, which is no
+  guarantee.
+- An event about a finished diagnosis can arrive twice, so consumers have to tolerate that.
+
+## Development
+
+Needs JDK 21, Docker, and Google Chrome for the tests of the page.
+
+```bash
+docker compose up -d --wait   # Kafka and PostgreSQL
+./mvnw spring-boot:run
+./mvnw verify                 # format check, all tests, coverage limits
+```
+
+- Unit tests (`*Test`) need no container. Integration tests (`*IT`) run against real Kafka and PostgreSQL with
+  Testcontainers, and open the page in Chrome at six widths, with an accessibility check in light and dark.
+- The build fails below 95% line or 90% branch coverage.
+- CI also builds the image, starts everything, and sends an alert through it.
+
+Java 21, Spring Boot 4.2, Spring AI 2.1, Kafka 4.4, PostgreSQL 18 with pgvector, Flyway, Micrometer and
+OpenTelemetry. The look of the page is explained in [DESIGN.md](DESIGN.md).
+
+## License
+
+[MIT](LICENSE). The font Schibsted Grotesk is under the
+[SIL Open Font License](src/main/resources/static/fonts/LICENSE.txt).
