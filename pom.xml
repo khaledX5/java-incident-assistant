@@ -12,7 +12,7 @@
 
     <groupId>io.github.khaledx5</groupId>
     <artifactId>java-incident-assistant</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 
     <name>java-incident-assistant</name>
     <description>On-call assistant that diagnoses alerts from runbooks and past postmortems, and cites its sources.</description>
