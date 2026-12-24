@@ -8,6 +8,9 @@
 #
 #   docker compose --profile app up -d --build --wait
 #
+# On Linux, Ollama has to listen on the address of the Docker bridge as well (OLLAMA_HOST), because by default
+# only programs outside containers can reach it. Do not open it to the whole network: it has no authentication.
+#
 # Only the infrastructure and Jaeger, for a service that runs in the IDE:
 #
 #   docker compose --profile tracing up -d --wait
@@ -92,7 +95,10 @@ services:
       POSTGRES_URL: jdbc:postgresql://postgres:5432/incidents
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-incidents}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      # Another name than the service itself uses: "localhost" is right for the IDE and wrong in here.
+      OLLAMA_BASE_URL: ${CONTAINER_OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      CHAT_TIMEOUT: ${CHAT_TIMEOUT:-120s}
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     extra_hosts:
       # Docker Desktop knows this name already, Docker on Linux does not.
