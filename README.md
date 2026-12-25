@@ -6,7 +6,9 @@ An on-call assistant. It receives an alert from Prometheus Alertmanager, searche
 postmortems of the team, and answers with a likely cause and the next steps. **Every claim names the passage
 it comes from.** When the documents do not explain the alert, it says "not enough evidence" and does not guess.
 
-![An alert with its likely cause and three steps, each connected by a line to the runbook passage it comes from](docs/incident-page.png)
+![A payment alert arrives and gets a likely cause and next steps, each connected by a line to its runbook passage. An alert without a runbook gets "not enough evidence"](docs/demo.gif)
+
+*Real answers from `qwen3:8b` on the sample documents. The wait for the model is shortened.*
 
 Everything runs on one machine: the language model (Ollama), the embeddings, and the documents never leave it.
 
