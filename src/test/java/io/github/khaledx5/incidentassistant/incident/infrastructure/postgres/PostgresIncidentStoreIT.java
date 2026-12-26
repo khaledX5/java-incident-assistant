@@ -11,6 +11,8 @@ import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Statement;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
+import io.github.khaledx5.incidentassistant.incident.domain.MissingRunbook;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,9 @@ import org.springframework.context.annotation.Import;
 @ImportAutoConfiguration(JacksonAutoConfiguration.class)
 @Import({PostgresTestConfiguration.class, PostgresIncidentStore.class})
 class PostgresIncidentStoreIT {
+
+    private static final Conclusion DIAGNOSED =
+            Conclusion.diagnosed(new Diagnosis(new Statement("Too few consumers.", List.of()), List.of()));
 
     @Autowired
     private PostgresIncidentStore store;
@@ -63,6 +68,66 @@ class PostgresIncidentStoreIT {
         store.conclude(incident.id(), Conclusion.notEnoughEvidence());
 
         assertThat(store.open(Alerts.firing("f1")).conclusion()).isEqualTo(Conclusion.notEnoughEvidence());
+    }
+
+    @Test
+    void countsRepeatedRefusalsAsOneMissingRunbook() {
+        Instant later = Alerts.NOON.plusSeconds(3600);
+        concluded("ClockSkew", "orders", Alerts.NOON, Conclusion.notEnoughEvidence());
+        Incident latest = concluded("ClockSkew", "orders", later, Conclusion.notEnoughEvidence());
+
+        assertThat(store.missingRunbooks(10))
+                .containsExactly(new MissingRunbook("ClockSkew", "orders", 2, Alerts.NOON, later, latest.id()));
+    }
+
+    @Test
+    void listsTheMostRepeatedMissingRunbooksFirst() {
+        Instant later = Alerts.NOON.plusSeconds(3600);
+        concluded("Rare", "orders", later, Conclusion.notEnoughEvidence());
+        concluded("Often", "orders", Alerts.NOON, Conclusion.notEnoughEvidence());
+        concluded("Often", "orders", Alerts.NOON, Conclusion.notEnoughEvidence());
+        concluded("OnceLongAgo", "orders", Alerts.NOON, Conclusion.notEnoughEvidence());
+
+        assertThat(store.missingRunbooks(10))
+                .extracting(MissingRunbook::alertName)
+                .containsExactly("Often", "Rare", "OnceLongAgo");
+        assertThat(store.missingRunbooks(1))
+                .extracting(MissingRunbook::alertName)
+                .containsExactly("Often");
+    }
+
+    @Test
+    void tellsTheMissingRunbooksOfTwoServicesApart() {
+        concluded("ClockSkew", "orders", Alerts.NOON, Conclusion.notEnoughEvidence());
+        concluded("ClockSkew", null, Alerts.NOON, Conclusion.notEnoughEvidence());
+        concluded("ClockSkew", null, Alerts.NOON, Conclusion.notEnoughEvidence());
+        concluded("ClockSkew", "orders", Alerts.NOON, DIAGNOSED);
+
+        assertThat(store.missingRunbooks(10)).singleElement().satisfies(missing -> {
+            assertThat(missing.service()).isNull();
+            assertThat(missing.refusals()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void missesARunbookAgainWhenAnAlertIsRefusedAfterADiagnosis() {
+        concluded("ClockSkew", "orders", Alerts.NOON, Conclusion.notEnoughEvidence());
+        concluded("ClockSkew", "orders", Alerts.NOON, DIAGNOSED);
+        assertThat(store.missingRunbooks(10)).isEmpty();
+
+        concluded("ClockSkew", "orders", Alerts.NOON, Conclusion.notEnoughEvidence());
+
+        assertThat(store.missingRunbooks(10))
+                .singleElement()
+                .satisfies(missing -> assertThat(missing.refusals()).isEqualTo(1));
+    }
+
+    @Test
+    void missesNoRunbookForPendingAndRejectedAnswers() {
+        store.open(Alerts.firing("f1"));
+        concluded("ClockSkew", "orders", Alerts.NOON, Conclusion.answerRejected());
+
+        assertThat(store.missingRunbooks(10)).isEmpty();
     }
 
     @Test
@@ -129,5 +194,10 @@ class PostgresIncidentStoreIT {
     void tellsTwoAlertsThatStartedTogetherApart() {
         assertThat(store.open(Alerts.firing("f1")).id())
                 .isNotEqualTo(store.open(Alerts.firing("f2")).id());
+    }
+
+    private Incident concluded(String name, String service, Instant startsAt, Conclusion conclusion) {
+        Alert alert = new Alert(UUID.randomUUID().toString(), name, service, null, null, null, startsAt);
+        return store.conclude(store.open(alert).id(), conclusion);
     }
 }

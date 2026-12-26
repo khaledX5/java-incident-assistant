@@ -3,6 +3,7 @@ package io.github.khaledx5.incidentassistant.incident.application;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
+import io.github.khaledx5.incidentassistant.incident.domain.MissingRunbook;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,4 +32,10 @@ public interface IncidentStore {
 
     /** The incidents that arrived last, the newest first. */
     List<Incident> latest(int limit);
+
+    /**
+     * The alerts that were refused for lack of evidence, the most repeated first. Alerts with the same name and
+     * service count as one. An alert is left out once a later incident of it was diagnosed.
+     */
+    List<MissingRunbook> missingRunbooks(int limit);
 }

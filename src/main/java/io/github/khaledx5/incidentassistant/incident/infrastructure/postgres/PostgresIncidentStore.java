@@ -6,6 +6,7 @@ import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
+import io.github.khaledx5.incidentassistant.incident.domain.MissingRunbook;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -35,6 +36,22 @@ class PostgresIncidentStore implements IncidentStore {
     private static final String CONCLUDE = """
             UPDATE incident SET status = :status, diagnosis = :diagnosis::jsonb
             WHERE id = :id AND status = :pending
+            """;
+
+    /**
+     * Reads the table once: from the newest incident of an alert back to the oldest, a refusal counts until the
+     * first diagnosis is met.
+     */
+    private static final String MISSING_RUNBOOKS = """
+            SELECT name, service, count(*) AS refusals, min(starts_at) AS first_seen, max(starts_at) AS last_seen,
+                   (array_agg(id ORDER BY id DESC))[1] AS latest_incident
+            FROM (SELECT *, bool_or(status = :diagnosed)
+                                OVER (PARTITION BY name, service ORDER BY id DESC) AS explained_since
+                  FROM incident) AS history
+            WHERE status = :refused AND NOT explained_since
+            GROUP BY name, service
+            ORDER BY refusals DESC, last_seen DESC, latest_incident DESC
+            LIMIT :limit
             """;
 
     private final JdbcClient jdbc;
@@ -100,6 +117,26 @@ class PostgresIncidentStore implements IncidentStore {
                 .param("limit", limit)
                 .query(this::incident)
                 .list();
+    }
+
+    @Override
+    public List<MissingRunbook> missingRunbooks(int limit) {
+        return jdbc.sql(MISSING_RUNBOOKS)
+                .param("diagnosed", IncidentStatus.DIAGNOSED.name())
+                .param("refused", IncidentStatus.NOT_ENOUGH_EVIDENCE.name())
+                .param("limit", limit)
+                .query(PostgresIncidentStore::missingRunbook)
+                .list();
+    }
+
+    private static MissingRunbook missingRunbook(ResultSet row, int rowNumber) throws SQLException {
+        return new MissingRunbook(
+                row.getString("name"),
+                row.getString("service"),
+                row.getLong("refusals"),
+                instant(row, "first_seen"),
+                instant(row, "last_seen"),
+                row.getObject("latest_incident", UUID.class));
     }
 
     private Incident incident(ResultSet row, int rowNumber) throws SQLException {
