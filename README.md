@@ -36,6 +36,15 @@ There are three chances to say no, and two of them are plain code:
 2. **The model** may answer that the passages do not explain the alert.
 3. **Citation check.** An answer that cites a passage the model was not given is thrown away as a whole.
 
+## What a refusal is good for
+
+A refused alert shows what the team has not written down yet. The page and the API list these alerts as
+**missing runbooks**, the most repeated first: ten refusals of the same alert are one missing runbook, not ten
+entries. Alerts are the same when their name and service are the same.
+
+An alert leaves the list when it fires again and gets a diagnosis. Adding a document is not enough, because only
+the next alert shows whether it helps.
+
 ## Try it
 
 Needs Docker and [Ollama](https://ollama.com). The model needs about 6 GB of memory.
@@ -80,6 +89,7 @@ or less. On Linux, see the note about Ollama in [compose.yaml](compose.yaml).
 | `POST /api/v1/alerts` | Alertmanager webhook |
 | `GET /api/v1/incidents?limit=20` | the latest incidents |
 | `GET /api/v1/incidents/{id}` | one incident with its diagnosis |
+| `GET /api/v1/missing-runbooks?limit=20` | alerts that no document explains, the most repeated first |
 
 Finished diagnoses are also published to Kafka for other systems. Errors are RFC 9457 problem documents.
 
@@ -122,7 +132,7 @@ choice of passages were made on the same samples, so expect less on other docume
 | Explain an alert from one document | several were mixed into wrong answers | a problem described in two runbooks gets only one of them |
 | Reject the whole answer for one invented source | who invents one source cannot be trusted with the others | some good answers are lost |
 | One service, split into `knowledge` and `incident` with ports and adapters | one team and one database | both parts scale together |
-| A page without a framework | one list and one map, no second toolchain | a larger interface would need one |
+| A page without a framework | two lists and one map, no second toolchain | a larger interface would need one |
 
 ## Known limits
 
