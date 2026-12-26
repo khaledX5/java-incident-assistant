@@ -16,6 +16,14 @@ Two other directions were drawn with the same incident and dropped:
 - **Control tower**, dark strips coloured by status, like flight strips. Best for watching many incidents,
   but the link between a claim and its source was only a label.
 
+## Missing runbooks
+
+A second view for a second reader: not the person on call, but whoever has time to write a runbook. It lists the
+alerts that nothing explains, the most repeated first. Every entry is the dashed gap of a refused incident, with
+the number of refusals set large, because that number decides what to write first. It leads to the latest incident.
+
+It is reached from a link below the incident and not from the strip, which belongs to the person on call.
+
 ## Tokens
 
 They are defined once, at the top of [page.css](src/main/resources/static/page.css). Each colour is a pair
@@ -54,7 +62,7 @@ below it, joined by a short piece of thread. Screen readers get this version at 
 
 ## No framework
 
-The page is three files and has no build step. It shows one list and one incident, and a framework would
+The page is three files and has no build step. It shows two lists and one incident, and a framework would
 bring a second toolchain into a Java project for that.
 
 ## Found while looking at it

@@ -283,9 +283,64 @@ h1 + .about {
     color: var(--muted);
 }
 
+/* What nobody has written yet: the same dashed gap as on the map of a refused incident. */
+
+.gaps {
+    display: grid;
+    gap: 14px;
+    max-width: 75ch;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.missing {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 22px;
+    padding: 14px 22px;
+    border: 3px dashed var(--muted);
+}
+
+.missing p {
+    margin: 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.missing h2 {
+    overflow-wrap: anywhere;
+}
+
+.refusals strong {
+    display: block;
+    color: var(--ink);
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+/* It is only focused by the script, to continue reading there. */
+main:focus {
+    outline: none;
+}
+
+footer {
+    max-width: var(--page);
+    margin-inline: auto;
+    padding: 0 var(--gutter) 36px;
+}
+
 @media (max-width: 760px) {
     main {
         padding-top: 24px;
+    }
+
+    .missing {
+        grid-template-columns: 3.5rem minmax(0, 1fr);
+        column-gap: 14px;
+        padding: 14px 18px;
     }
 
     .map {

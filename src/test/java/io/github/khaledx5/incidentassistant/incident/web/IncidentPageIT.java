@@ -208,6 +208,46 @@ class IncidentPageIT {
     }
 
     @Test
+    void leadsFromAMissingRunbookToItsLatestIncident() {
+        explained("JvmGcPauseLong");
+        refused("DiskAlmostFull");
+        refused("NodeClockSkew");
+        refused("NodeClockSkew");
+        open();
+
+        page.locator("footer a").focus();
+        page.keyboard().press("Enter");
+
+        assertThat(page.locator("h1")).hasText("Missing runbooks");
+        assertThat(page).hasTitle("Missing runbooks");
+        assertThat(page.locator("main")).isFocused();
+        assertThat(page.locator(".missing h2")).hasText(new String[] {"NodeClockSkew", "DiskAlmostFull"});
+        assertThat(page.locator(".refusals")).hasText(new String[] {"2 times", "1 time"});
+        assertThat(page.locator("nav a[aria-current]")).hasCount(0);
+        assertThat(page.locator("footer")).isHidden();
+
+        page.locator(".missing a").first().click();
+
+        assertThat(page.locator("h1")).hasText("NodeClockSkew");
+        assertThat(page.locator("nav a[aria-current=page]")).hasCount(1);
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void removesAMissingRunbookOnceTheAlertIsDiagnosed() {
+        refused("NodeClockSkew");
+        page.navigate(address() + "#missing-runbooks");
+        assertThat(page.locator(".missing")).hasCount(1);
+
+        explained("NodeClockSkew");
+        page.reload();
+
+        assertThat(page.locator("h1")).hasText("Missing runbooks");
+        assertThat(page.locator(".note")).containsText("None right now");
+        assertThat(page.locator(".missing")).hasCount(0);
+    }
+
+    @Test
     void explainsAnEmptyList() {
         open();
 
@@ -242,9 +282,22 @@ class IncidentPageIT {
     }
 
     @ParameterizedTest
+    @ValueSource(ints = {320, 375, 768, 1024, 1440, 2560})
+    void fitsTheMissingRunbooksOnTheScreen(int width) {
+        refused("AVeryLongAlertNameWithoutAnySpaceThatNobodyCanBreakIntoTwoLinesNicely");
+        page.setViewportSize(width, 800);
+
+        page.navigate(address() + "#missing-runbooks");
+
+        assertThat(page.locator(".missing")).hasCount(1);
+        assertThat(page.evaluate("document.documentElement.scrollWidth")).isEqualTo(width);
+    }
+
+    @ParameterizedTest
     @EnumSource(names = {"LIGHT", "DARK"})
     void hasNoAccessibilityViolations(ColorScheme colours) {
         explained("JvmGcPauseLong");
+        refused("NodeClockSkew");
         incidents.open(alert("RedisEvictedKeys"));
         page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(colours));
         open();
@@ -254,6 +307,9 @@ class IncidentPageIT {
             assertThat(page.locator("h1")).hasText(name);
             assertThat(new AxeBuilder(page).analyze().getViolations()).isEmpty();
         }
+        page.locator("footer a").click();
+        assertThat(page.locator(".missing")).hasCount(1);
+        assertThat(new AxeBuilder(page).analyze().getViolations()).isEmpty();
     }
 
     @Test
@@ -281,6 +337,10 @@ class IncidentPageIT {
 
     private void explained(String name) {
         incidents.conclude(incidents.open(alert(name)).id(), EXPLAINED);
+    }
+
+    private void refused(String name) {
+        incidents.conclude(incidents.open(alert(name)).id(), Conclusion.notEnoughEvidence());
     }
 
     private static Alert alert(String name) {

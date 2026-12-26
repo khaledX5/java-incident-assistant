@@ -1,7 +1,10 @@
-// Shows the latest incidents and, for the open one, which passage each claim comes from.
+// Shows the latest incidents and, for the open one, which passage each claim comes from. A second view lists
+// the alerts that no document explains.
 // Alerts, runbooks and model answers are untrusted text: they only ever reach the page as text nodes.
 
 const API = "/api/v1/incidents";
+const MISSING_RUNBOOKS_API = "/api/v1/missing-runbooks";
+const MISSING_RUNBOOKS = "missing-runbooks";
 const SVG = "http://www.w3.org/2000/svg";
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const WAIT_WHILE_PENDING = 3_000;
@@ -38,6 +41,7 @@ const WITHOUT_DIAGNOSIS = {
 const nav = document.getElementById("incidents");
 const main = document.getElementById("incident");
 const connection = document.getElementById("connection");
+const more = document.getElementById("more");
 
 let incidents = [];
 let shown = "";
@@ -210,6 +214,34 @@ function showNote(title, ...content) {
     main.replaceChildren(element("h1", {}, title), element("p", { class: "note" }, ...content));
 }
 
+function missingRunbook({ alertName, service, refusals, firstSeen, lastSeen, latestIncident }) {
+    const seen = refusals === 1 ? `seen ${time(lastSeen)}` : `first ${time(firstSeen)}, last ${time(lastSeen)}`;
+    return element(
+        "li",
+        { class: "missing" },
+        element("p", { class: "refusals" }, element("strong", {}, refusals), refusals === 1 ? " time" : " times"),
+        element(
+            "div",
+            {},
+            element("h2", {}, element("a", { href: `#${latestIncident}` }, alertName)),
+            element("p", {}, [service, seen].filter(Boolean).join(", ")),
+        ),
+    );
+}
+
+function showMissingRunbooks(missing) {
+    if (missing.length === 0) {
+        showNote("Missing runbooks", "None right now. An alert is listed here when nothing the team wrote explains it.");
+        return;
+    }
+    showNote(
+        "Missing runbooks",
+        "Nothing the team wrote explains these alerts. The most repeated come first, and an alert leaves the list " +
+            "when it fires again and gets a diagnosis.",
+    );
+    main.append(element("ol", { class: "gaps" }, ...missing.map(missingRunbook)));
+}
+
 async function get(url) {
     const response = await fetch(url, { headers: { Accept: "application/json" } });
     if (response.status === 404) {
@@ -221,8 +253,14 @@ async function get(url) {
     return response.json();
 }
 
+/** An address can point to an incident that is no longer among the latest. */
+async function findIncident(id) {
+    return incidents.find((one) => one.id === id) ?? (UUID.test(id) ? get(`${API}/${id}`) : null);
+}
+
 async function show() {
     const id = location.hash.slice(1);
+    more.hidden = id === MISSING_RUNBOOKS;
     if (!id && incidents.length === 0) {
         showList(null);
         showNote("No incidents yet", "Let Alertmanager send its webhooks to ", element("code", {}, "/api/v1/alerts"), ".");
@@ -234,18 +272,19 @@ async function show() {
         return show();
     }
     showList(id);
-    // An address can point to an incident that is no longer among the latest.
-    const incident = incidents.find((one) => one.id === id) ?? (UUID.test(id) ? await get(`${API}/${id}`) : null);
+    const answer = id === MISSING_RUNBOOKS ? await get(MISSING_RUNBOOKS_API) : await findIncident(id);
     if (id !== location.hash.slice(1)) {
         return;
     }
-    const content = JSON.stringify([id, incident]);
+    const content = JSON.stringify([id, answer]);
     if (content === shown) {
         return;
     }
     shown = content;
-    if (incident) {
-        showIncident(incident);
+    if (id === MISSING_RUNBOOKS) {
+        showMissingRunbooks(answer);
+    } else if (answer) {
+        showIncident(answer);
     } else {
         showNote("Incident not found", "There is no incident at this address. Open one from the list above.");
     }
@@ -278,6 +317,11 @@ addEventListener("hashchange", async () => {
     // From what is loaded already, so that it also works while the service does not answer.
     await show().catch(reportSilence);
     nav.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!nav.contains(document.activeElement)) {
+        // The link was below or inside of what it replaced, so reading goes on at the top of the new view.
+        main.focus({ preventScroll: true });
+        scrollTo(0, 0);
+    }
 });
 document.addEventListener("visibilitychange", () => (document.hidden ? clearTimeout(timer) : refresh()));
 refresh();
