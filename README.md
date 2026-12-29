@@ -45,6 +45,18 @@ entries. Alerts are the same when their name and service are the same.
 An alert leaves the list when it fires again and gets a diagnosis. Adding a document is not enough, because only
 the next alert shows whether it helps.
 
+## When a runbook changes
+
+A fix often changes before anybody rewrites the runbook. The change can be a document of its own that names the
+runbook in `amends`. Whichever of the two fits an alert, the model gets both, and a section that the change writes
+anew **replaces** the original one.
+
+The replacement is plain code. Told that the old fix is no longer valid, the model still repeated it in 2 of 5
+answers; it cannot repeat what it does not see.
+
+Write such a section in full. What is still valid in the old one, such as a warning, has to be repeated, because
+the old section is gone as a whole. Its headings have to be the same as in the original.
+
 ## Try it
 
 Needs Docker and [Ollama](https://ollama.com). The model needs about 6 GB of memory.
@@ -72,6 +84,15 @@ curl -X POST http://localhost:8080/api/v1/alerts -H 'Content-Type: application/j
 }'
 ```
 
+To change the fix later, send the change and then the alert again with another `fingerprint`:
+
+```bash
+curl -X PUT http://localhost:8080/api/v1/documents/orders-lag-june -H 'Content-Type: application/json' -d '{
+  "type": "RUNBOOK", "title": "Change of June: no more consumers", "service": "orders", "amends": "orders-lag",
+  "content": "## Mitigation\nCancel the slow query and wait. Do not add consumers, the database is at its limit."
+}'
+```
+
 | Open | To see |
 | --- | --- |
 | http://localhost:8080 | incidents and the evidence behind them |
@@ -85,7 +106,7 @@ or less. On Linux, see the note about Ollama in [compose.yaml](compose.yaml).
 
 | Request | |
 | --- | --- |
-| `PUT /api/v1/documents/{id}` | add or replace a runbook or postmortem (Markdown) |
+| `PUT /api/v1/documents/{id}` | add or replace a runbook or postmortem (Markdown); `amends` is the id of the one it changes, if any |
 | `POST /api/v1/alerts` | Alertmanager webhook |
 | `GET /api/v1/incidents?limit=20` | the latest incidents |
 | `GET /api/v1/incidents/{id}` | one incident with its diagnosis |
@@ -105,18 +126,22 @@ Measured on 16 sample documents, with alerts and questions written for this proj
 | Words only | 0.74 | 0.58 |
 | **Both, words only for exact tokens such as error codes** | **0.90** | **0.81** |
 
-**Answers of `qwen3:8b`** (35 alerts, one run, on demand with `./mvnw test -Dtest=AnswerEvaluation`):
+**Answers of `qwen3:8b`** (46 alerts, the same scores in three runs, on demand with
+`./mvnw test -Dtest=AnswerEvaluation`):
 
 | Alerts | Result |
 | --- | --- |
 | 12 with a matching runbook | 12 diagnosed from the right document with the right fix, 11 with the right cause as well |
 | 8 that no document covers | 8 refused |
 | 15 near misses: a known technology, another problem | 15 refused |
+| 5 with a matching runbook and a change to it | 5 got the new fix, none the old one |
+| 6 with two problems at once, each in another runbook | 5 got the fix for one of them, none for both |
 
 The largest step came from what the model is shown. The five closest passages of any document gave 8 fully
 right answers, and one near miss was explained with a runbook that had nothing to do with it. Sometimes the
 fix was not among the five, and passages of several documents were mixed into one story. Now the model gets
-the best matching document, and only that one.
+the best matching document with its changes, and no other one. Adding a close second document was tried for the
+alerts with two problems: it solved at most one of them, and one or two near misses were explained again.
 
 Read these numbers with care. The samples are few and my own, and the search, the gate, the prompt and the
 choice of passages were made on the same samples, so expect less on other documents.
@@ -126,10 +151,11 @@ choice of passages were made on the same samples, so expect less on other docume
 | Decision | Why | Price |
 | --- | --- | --- |
 | Kafka between HTTP and the slow work | alerts come in bursts, and an answer takes seconds | the answer comes later, the page has to ask for it |
-| Retry in place, then a dead-letter topic | an old version of a document must never overwrite a newer one | a failing message holds up its partition for about 13 seconds |
+| Retry in place, then a dead-letter topic | messages about the same document or alert stay in order, without extra topics | a failing message holds up its partition for about 13 seconds |
+| Compare when two versions of a document were sent | an old one from the dead-letter topic must never overwrite a newer one | the clocks of several instances have to agree |
 | Embeddings inside the process (ONNX) | no key, no cost, and the search can be measured in CI | a smaller model and more memory |
 | Vectors and full text in PostgreSQL | one database, and exact comparison is fast enough for thousands of passages | needs an index at a much larger size |
-| Explain an alert from one document | several were mixed into wrong answers | a problem described in two runbooks gets only one of them |
+| Explain an alert from one document | several were mixed into wrong answers | an alert with two problems gets the fix for one of them |
 | Reject the whole answer for one invented source | who invents one source cannot be trusted with the others | some good answers are lost |
 | One service, split into `knowledge` and `incident` with ports and adapters | one team and one database | both parts scale together |
 | A page without a framework | two lists and one map, no second toolchain | a larger interface would need one |
@@ -140,6 +166,10 @@ choice of passages were made on the same samples, so expect less on other docume
   which is why the page puts both side by side.
 - The model gets at most ten passages of a document. Of a longer one, a part that hardly resembles the alert is
   left out, and that can be the fix. Short runbooks, one per problem, work best.
+- With a changed runbook the fix was right in every run, but the cause was not: for the full PostgreSQL disk, two
+  of three runs named a symptom as the cause.
+- A change names the original runbook, not another change. When two changes write the same section, the model gets
+  both and is not told which one is newer.
 - There is no authentication. All ports are bound to localhost; put a proxy with a login in front before
   sharing it.
 - Whoever can write runbooks is trusted. Instructions hidden in a runbook were ignored in a test, which is no
