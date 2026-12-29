@@ -3,6 +3,7 @@ package io.github.khaledx5.incidentassistant.incident.application;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import java.util.List;
+import java.util.Optional;
 
 /** Looks up what the team already knows about a problem. */
 public interface EvidenceSearch {
@@ -15,4 +16,10 @@ public interface EvidenceSearch {
      * also when none of them was about the alert.
      */
     List<Evidence> findFor(Alert alert);
+
+    /**
+     * The passage that fits the alert best among all other documents, not counting amendments of the given one.
+     * Meant for the engineer and never for the model, see {@link #findFor}.
+     */
+    Optional<Evidence> findElsewhere(Alert alert, String documentId);
 }

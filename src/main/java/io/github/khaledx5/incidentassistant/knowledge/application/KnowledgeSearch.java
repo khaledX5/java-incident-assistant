@@ -4,6 +4,7 @@ import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
 import io.github.khaledx5.incidentassistant.knowledge.domain.ReciprocalRankFusion;
 import io.github.khaledx5.incidentassistant.knowledge.domain.SearchQuery;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,7 +32,7 @@ public class KnowledgeSearch {
     }
 
     public List<FoundChunk> search(SearchQuery query) {
-        return search(query, embed(query));
+        return search(query, embed(query.text()));
     }
 
     /**
@@ -40,15 +41,20 @@ public class KnowledgeSearch {
      * says what to do about it.
      */
     public List<FoundChunk> searchDocument(SearchQuery query) {
-        float[] embedding = embed(query);
+        float[] embedding = embed(query.text());
         return search(query, embedding).stream()
                 .findFirst()
                 .map(best -> chunks.documentOf(best, embedding, query.limit()))
                 .orElse(List.of());
     }
 
-    private float[] embed(SearchQuery query) {
-        return embedder.embed(List.of(query.text())).getFirst();
+    /** The chunk that fits best of all documents except this one and those linked to it by an amendment. */
+    public Optional<FoundChunk> searchElsewhere(String question, String documentId) {
+        return chunks.closestElsewhere(documentId, embed(question));
+    }
+
+    private float[] embed(String question) {
+        return embedder.embed(List.of(question)).getFirst();
     }
 
     private List<FoundChunk> search(SearchQuery query, float[] embedding) {

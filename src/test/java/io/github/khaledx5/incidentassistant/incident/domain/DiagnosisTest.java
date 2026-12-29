@@ -75,6 +75,12 @@ class DiagnosisTest {
     }
 
     @Test
+    void aRefusalNamesNoOtherDocument() {
+        assertThat(Conclusion.notEnoughEvidence().withAlsoCheck(EVIDENCE.getFirst()))
+                .isEqualTo(Conclusion.notEnoughEvidence());
+    }
+
+    @Test
     void onlyADiagnosedIncidentHasADiagnosis() {
         assertThatIllegalArgumentException().isThrownBy(() -> new Conclusion(IncidentStatus.DIAGNOSED, null));
         assertThatIllegalArgumentException().isThrownBy(() -> new Conclusion(IncidentStatus.PENDING, null));

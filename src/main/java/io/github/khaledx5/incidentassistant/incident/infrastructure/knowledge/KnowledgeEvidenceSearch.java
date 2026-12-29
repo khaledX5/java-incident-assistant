@@ -33,6 +33,11 @@ class KnowledgeEvidenceSearch implements EvidenceSearch {
                 .toList();
     }
 
+    @Override
+    public Optional<Evidence> findElsewhere(Alert alert, String documentId) {
+        return knowledge.searchElsewhere(alert.text(), documentId).map(KnowledgeEvidenceSearch::evidence);
+    }
+
     private static Evidence evidence(FoundChunk chunk) {
         return new Evidence(
                 chunk.documentId(),

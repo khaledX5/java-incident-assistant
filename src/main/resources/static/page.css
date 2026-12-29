@@ -237,6 +237,17 @@ h1 + .about {
     line-height: 1.38;
 }
 
+/* Below the claims and without a thread: written by the team, but nothing above rests on it. */
+.also {
+    grid-column: 3;
+    margin-top: 14px;
+}
+
+.also p {
+    margin: 0 0 10px;
+    color: var(--muted);
+}
+
 .threads {
     position: absolute;
     inset: 0;
@@ -361,6 +372,10 @@ footer {
 
     .claim {
         padding: 18px;
+    }
+
+    .also {
+        margin-top: 28px;
     }
 
     .claim:has(.from) {

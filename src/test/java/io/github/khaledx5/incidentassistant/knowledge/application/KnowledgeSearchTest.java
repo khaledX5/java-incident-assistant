@@ -78,6 +78,14 @@ class KnowledgeSearchTest {
                 .isEmpty();
     }
 
+    @Test
+    void looksForTheBestChunkOfAnyOtherDocument() {
+        given(embedder.embed(List.of(QUESTION))).willReturn(List.of(EMBEDDING));
+        given(chunks.closestElsewhere("database-full", EMBEDDING)).willReturn(Optional.of(chunk(9)));
+
+        assertThat(search.searchElsewhere(QUESTION, "database-full")).contains(chunk(9));
+    }
+
     private static FoundChunk chunk(long id) {
         return new FoundChunk(id, "database-full", "Database is full", "Fix", "text " + id, false, 0.5, 0.5);
     }

@@ -95,6 +95,10 @@ incident:
     # How similar the closest passage has to be to the alert, otherwise the answer is "not enough evidence".
     # In the evaluation the sample alerts with a runbook reach 0.50 or more and the others 0.40 at most.
     min-similarity: 0.45
+    # A second document that is similar enough and at most this far behind is named next to the diagnosis. The
+    # model does not see it. In the evaluation this names the other runbook for 5 of 6 alerts with two problems,
+    # and one for 1 of 12 alerts that need no other. With 0.21 it would be 6 of 6, but also 4 of 12.
+    max-lead: 0.14
 
 messaging:
   # How long to wait for the broker to confirm a message.

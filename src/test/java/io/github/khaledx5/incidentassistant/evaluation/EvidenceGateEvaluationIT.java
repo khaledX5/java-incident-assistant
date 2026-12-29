@@ -5,10 +5,12 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.khaledx5.incidentassistant.PostgresTestConfiguration;
 import io.github.khaledx5.incidentassistant.incident.application.EvidenceSearch;
+import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import io.github.khaledx5.incidentassistant.incident.domain.EvidenceGate;
 import io.github.khaledx5.incidentassistant.knowledge.application.DocumentIndexer;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,6 +50,48 @@ class EvidenceGateEvaluationIT {
                         .isEqualTo(alert.expected());
             }
         }));
+    }
+
+    /** PaymentsFailAndRepeat is missing: its second document is too far behind. */
+    @Test
+    void namesTheOtherRunbookOfMostAlertsWithTwoProblems() {
+        EvaluationData.indexDocuments(indexer);
+
+        assertThat(EvaluationData.splitAlerts())
+                .filteredOn(alert -> {
+                    List<Evidence> evidence = evidenceSearch.findFor(alert.toAlert());
+                    return alsoCheck(alert.toAlert(), evidence)
+                            .filter(other -> alert.expected()
+                                    .containsAll(List.of(evidence.getFirst().documentId(), other)))
+                            .isPresent();
+                })
+                .extracting(SplitAlert::name)
+                .containsExactlyInAnyOrder(
+                        "CatalogPodUnstable",
+                        "CheckoutDatabaseConnections",
+                        "GatewayCertificateAndRelease",
+                        "KafkaBrokerLostAndLag",
+                        "OrdersConsumerUnstable");
+    }
+
+    /** One of twelve is named although the first runbook is enough: a rebalance loop also makes consumers late. */
+    @Test
+    void rarelyNamesAnotherRunbookWhenOneIsEnough() {
+        EvaluationData.indexDocuments(indexer);
+
+        assertThat(EvaluationData.alerts())
+                .filteredOn(LabelledAlert::isCovered)
+                .filteredOn(alert -> alsoCheck(alert.toAlert(), evidenceSearch.findFor(alert.toAlert()))
+                        .isPresent())
+                .extracting(LabelledAlert::name)
+                .containsExactly("KafkaGroupRebalancing");
+    }
+
+    private Optional<String> alsoCheck(Alert alert, List<Evidence> evidence) {
+        return evidenceSearch
+                .findElsewhere(alert, evidence.getFirst().documentId())
+                .filter(other -> gate.isCloseSecond(other, evidence))
+                .map(Evidence::documentId);
     }
 
     /** A cause or a fix that the model was not shown cannot be in its answer. */

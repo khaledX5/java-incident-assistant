@@ -11,6 +11,7 @@ class IncidentConfiguration {
 
     @Bean
     EvidenceGate evidenceGate(IncidentProperties properties) {
-        return new EvidenceGate(properties.evidence().minSimilarity());
+        return new EvidenceGate(
+                properties.evidence().minSimilarity(), properties.evidence().maxLead());
     }
 }

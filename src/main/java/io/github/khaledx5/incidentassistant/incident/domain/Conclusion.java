@@ -20,6 +20,11 @@ public record Conclusion(IncidentStatus status, Diagnosis diagnosis) {
         return new Conclusion(IncidentStatus.DIAGNOSED, diagnosis);
     }
 
+    /** Names another document next to the diagnosis. Without a diagnosis nothing changes. */
+    public Conclusion withAlsoCheck(Evidence other) {
+        return diagnosis == null ? this : diagnosed(diagnosis.withAlsoCheck(other));
+    }
+
     public static Conclusion notEnoughEvidence() {
         return new Conclusion(IncidentStatus.NOT_ENOUGH_EVIDENCE, null);
     }

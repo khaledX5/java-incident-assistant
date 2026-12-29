@@ -7,8 +7,10 @@ import java.util.List;
  * needs a migration.
  *
  * @param nextSteps what to do, the first step first
+ * @param alsoCheck another document that fits the alert as well or nearly as well, or null. The model has not seen it, so
+ *     nothing in the diagnosis rests on it. Null as well in diagnoses that were stored before this existed.
  */
-public record Diagnosis(Statement cause, List<Statement> nextSteps) {
+public record Diagnosis(Statement cause, List<Statement> nextSteps, Reference alsoCheck) {
 
     public Diagnosis {
         nextSteps = List.copyOf(nextSteps);
@@ -27,8 +29,16 @@ public record Diagnosis(Statement cause, List<Statement> nextSteps) {
                 Statement.of(explanation.cause(), evidence),
                 explanation.nextSteps().stream()
                         .map(step -> Statement.of(step, evidence))
-                        .toList());
+                        .toList(),
+                null);
     }
+
+    public Diagnosis withAlsoCheck(Evidence other) {
+        return new Diagnosis(cause, nextSteps, new Reference(other.documentId(), other.title()));
+    }
+
+    /** Points to a document as a whole. */
+    public record Reference(String documentId, String title) {}
 
     /** One thing the diagnosis says and where it comes from. */
     public record Statement(String text, List<Citation> citations) {

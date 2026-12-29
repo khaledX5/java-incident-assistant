@@ -99,6 +99,22 @@ class PostgresChunkSearch implements ChunkSearch {
             ORDER BY amendment, document_id, position
             """;
 
+    private static final String CLOSEST_ELSEWHERE = """
+            SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   d.amends IS NOT NULL AS amendment,
+                   1 - (c.embedding <=> :embedding::vector) AS similarity,
+                   1 - (c.embedding <=> :embedding::vector) AS score
+            FROM knowledge_chunk c
+            JOIN knowledge_document d ON d.id = c.document_id
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM knowledge_document found
+                WHERE found.id = :documentId AND coalesce(found.amends, found.id) IN (d.id, d.amends)
+            )
+            ORDER BY c.embedding <=> :embedding::vector, c.id
+            LIMIT 1
+            """;
+
     private final JdbcClient jdbc;
 
     PostgresChunkSearch(JdbcClient jdbc) {
@@ -135,5 +151,14 @@ class PostgresChunkSearch implements ChunkSearch {
                 .param("limit", limit)
                 .query(FoundChunk.class)
                 .list();
+    }
+
+    @Override
+    public Optional<FoundChunk> closestElsewhere(String documentId, float[] embedding) {
+        return jdbc.sql(CLOSEST_ELSEWHERE)
+                .param("documentId", documentId)
+                .param("embedding", Arrays.toString(embedding))
+                .query(FoundChunk.class)
+                .optional();
     }
 }

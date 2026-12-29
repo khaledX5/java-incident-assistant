@@ -28,4 +28,7 @@ public interface ChunkSearch {
      * document, then the new sections, then the others by meaning. The score is the similarity.
      */
     List<FoundChunk> documentOf(FoundChunk chunk, float[] embedding, int limit);
+
+    /** The chunk closest in meaning that {@link #documentOf} would not return for a chunk of this document. */
+    Optional<FoundChunk> closestElsewhere(String documentId, float[] embedding);
 }

@@ -20,6 +20,7 @@ import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Reference;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Statement;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import java.time.Instant;
@@ -56,11 +57,13 @@ class IncidentPageIT {
 
     private static final Citation DIAGNOSIS = new Citation("gc", "Long garbage collection pauses", "Diagnosis");
     private static final Citation MITIGATION = new Citation("gc", "Long garbage collection pauses", "Mitigation");
-    private static final Conclusion EXPLAINED = Conclusion.diagnosed(new Diagnosis(
+    private static final Diagnosis WITHOUT_SECOND = new Diagnosis(
             new Statement("A cache without a size limit fills the old generation.", List.of(DIAGNOSIS)),
             List.of(
                     new Statement("Look for `Pause Full` in the GC log.", List.of(DIAGNOSIS)),
-                    new Statement("Limit the cache with `maximumSize`.", List.of(DIAGNOSIS, MITIGATION)))));
+                    new Statement("Limit the cache with `maximumSize`.", List.of(DIAGNOSIS, MITIGATION))),
+            null);
+    private static final Conclusion EXPLAINED = Conclusion.diagnosed(WITHOUT_SECOND);
 
     private static Playwright playwright;
     private static Browser browser;
@@ -122,6 +125,20 @@ class IncidentPageIT {
         assertThat(page.locator(".claim").last().locator(".from li")).hasText(new String[] {
             "Long garbage collection pauses, Diagnosis", "Long garbage collection pauses, Mitigation"
         });
+        assertThat(page.locator(".also")).hasCount(0);
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void namesASecondRunbookWithoutConnectingItToAClaim() {
+        explained("PodUnstable", "The container runs out of memory");
+
+        open();
+
+        assertThat(page.locator(".also h3")).hasText("Also check");
+        assertThat(page.locator(".also strong")).hasText("The container runs out of memory");
+        assertThat(page.locator(".also")).containsText("does not use it");
+        assertThat(page.locator(".threads path")).hasCount(4);
         assertThat(problems).isEmpty();
     }
 
@@ -186,13 +203,16 @@ class IncidentPageIT {
         Incident incident = incidents.open(alert(markup));
         incidents.conclude(
                 incident.id(),
-                Conclusion.diagnosed(
-                        new Diagnosis(new Statement(markup, List.of(new Citation("x", markup, markup))), List.of())));
+                Conclusion.diagnosed(new Diagnosis(
+                        new Statement(markup, List.of(new Citation("x", markup, markup))),
+                        List.of(),
+                        new Reference("y", markup))));
 
         open();
 
         assertThat(page.locator("h1")).hasText(markup);
         assertThat(page.locator(".claim p")).hasText(markup);
+        assertThat(page.locator(".also strong")).hasText(markup);
         assertThat(page.locator("img")).hasCount(0);
         assertThat(problems).isEmpty();
     }
@@ -269,12 +289,14 @@ class IncidentPageIT {
     @ParameterizedTest
     @ValueSource(ints = {320, 375, 768, 1024, 1440, 2560})
     void fitsTheScreen(int width) {
-        explained("AVeryLongAlertNameWithoutAnySpaceThatNobodyCanBreakIntoTwoLinesNicely");
+        String name = "AVeryLongAlertNameWithoutAnySpaceThatNobodyCanBreakIntoTwoLinesNicely";
+        explained(name, name);
         page.setViewportSize(width, 800);
 
         open();
 
         assertThat(page.locator(".claim")).hasCount(3);
+        assertThat(page.locator(".also")).isVisible();
         assertThat(page.evaluate("document.documentElement.scrollWidth")).isEqualTo(width);
         assertThat(page.locator("nav").boundingBox().y).isZero();
         // Wide screens draw the sources next to the claims, narrow ones list them below each claim.
@@ -296,7 +318,7 @@ class IncidentPageIT {
     @ParameterizedTest
     @EnumSource(names = {"LIGHT", "DARK"})
     void hasNoAccessibilityViolations(ColorScheme colours) {
-        explained("JvmGcPauseLong");
+        explained("JvmGcPauseLong", "The container runs out of memory");
         refused("NodeClockSkew");
         incidents.open(alert("RedisEvictedKeys"));
         page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(colours));
@@ -337,6 +359,12 @@ class IncidentPageIT {
 
     private void explained(String name) {
         incidents.conclude(incidents.open(alert(name)).id(), EXPLAINED);
+    }
+
+    private void explained(String name, String alsoCheck) {
+        Diagnosis diagnosis =
+                new Diagnosis(WITHOUT_SECOND.cause(), WITHOUT_SECOND.nextSteps(), new Reference("another", alsoCheck));
+        incidents.conclude(incidents.open(alert(name)).id(), Conclusion.diagnosed(diagnosis));
     }
 
     private void refused(String name) {

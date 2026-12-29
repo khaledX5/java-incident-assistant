@@ -10,6 +10,7 @@ import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.List;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -56,8 +57,13 @@ public class Diagnostician {
             record(DiagnosisOutcome.REFUSED_BY_GATE, observation);
             return Conclusion.notEnoughEvidence();
         }
+        // Before the model is asked, so that a failure here does not cost its answer.
+        Optional<Evidence> alsoCheck = evidenceSearch
+                .findElsewhere(alert, evidence.getFirst().documentId())
+                .filter(other -> gate.isCloseSecond(other, evidence));
         try {
             Conclusion conclusion = conclude(model.explain(alert, evidence), evidence);
+            conclusion = alsoCheck.map(conclusion::withAlsoCheck).orElse(conclusion);
             record(
                     conclusion.diagnosis() == null ? DiagnosisOutcome.REFUSED_BY_MODEL : DiagnosisOutcome.DIAGNOSED,
                     observation);

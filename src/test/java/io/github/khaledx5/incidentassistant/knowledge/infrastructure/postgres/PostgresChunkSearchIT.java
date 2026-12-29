@@ -299,6 +299,29 @@ class PostgresChunkSearchIT {
                 .containsExactly("new fix");
     }
 
+    /** What the model already gets is not worth pointing to, from whichever of the documents one looks. */
+    @ParameterizedTest
+    @ValueSource(strings = {"base", "amendment"})
+    void looksElsewhereOutsideOfADocumentAndItsAmendments(String documentId) {
+        store("base", "checkout", chunk(0, "old fix", 1, 0));
+        storeAmendment("amendment", "base", chunk(0, "new fix", 1, 0));
+        storeAmendment("second-amendment", "base", chunk(0, "newest fix", 1, 0));
+        store("gateway-tls", "gateway", chunk(0, "far", 0, 1), chunk(1, "near", 1, 1));
+
+        assertThat(search.closestElsewhere(documentId, vector(1, 0))).hasValueSatisfying(found -> {
+            assertThat(found.text()).isEqualTo("near");
+            assertThat(found.title()).isEqualTo("Title of gateway-tls");
+            assertThat(found.similarity()).isCloseTo(Math.sqrt(0.5), within(1e-6));
+        });
+    }
+
+    @Test
+    void findsNothingElsewhereWhenThereIsOnlyOneDocument() {
+        store("base", "checkout", chunk(0, "fix", 1, 0));
+
+        assertThat(search.closestElsewhere("base", vector(1, 0))).isEmpty();
+    }
+
     /** None of these may reach PostgreSQL as search operators. */
     @ParameterizedTest
     @ValueSource(strings = {"the and of", "!!! & | ()", "'; DROP TABLE knowledge_chunk; --", "a:* <-> 'b", "C:\\tmp"})

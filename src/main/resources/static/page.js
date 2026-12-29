@@ -125,9 +125,20 @@ function emptyMap(status) {
     );
 }
 
+/** A document the model has not seen. No thread leads to it, because no claim rests on it. */
+function alsoCheck({ title }) {
+    return element(
+        "div",
+        { class: "also" },
+        element("h3", {}, "Also check"),
+        element("p", {}, "This also fits the alert. The explanation above does not use it."),
+        element("div", { class: "source" }, element("strong", {}, title)),
+    );
+}
+
 const keyOf = (citation) => JSON.stringify([citation.documentId, citation.section]);
 
-function evidenceMap({ cause, nextSteps }) {
+function evidenceMap({ cause, nextSteps, alsoCheck: other }) {
     const statements = [cause, ...nextSteps];
     const titles = ["Likely cause", "First", ...nextSteps.slice(1).map(() => "Then")];
     // One box per passage, however many claims use it, in the order the claims need them.
@@ -166,6 +177,7 @@ function evidenceMap({ cause, nextSteps }) {
         // Hidden from screen readers, because every claim lists its own sources.
         element("div", { class: "sources", "aria-hidden": "true" }, ...sources.values()),
         element("div", { class: "claims" }, ...claims),
+        ...(other ? [alsoCheck(other)] : []),
         vector("svg", { class: "threads", "aria-hidden": "true", "data-new": "" }, ...threads.map((t) => t.path)),
     );
     new ResizeObserver(() => draw(map, threads)).observe(map);

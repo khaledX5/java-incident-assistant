@@ -57,6 +57,16 @@ answers; it cannot repeat what it does not see.
 Write such a section in full. What is still valid in the old one, such as a warning, has to be repeated, because
 the old section is gone as a whole. Its headings have to be the same as in the original.
 
+## When two documents fit
+
+An alert can have two problems at once, each in another runbook or postmortem. The model still gets only the best one, because
+with two it explained alerts that it has to refuse. The page and the API name the other one next to the diagnosis:
+**also check**, in the API `diagnosis.alsoCheck`. It is named when it is similar enough to the alert by itself and
+not far behind the first one (`incident.evidence.max-lead`).
+
+On the sample alerts it names the right one for 5 of 6 with two problems, and one for 1 of 12 that need no other.
+That limit was chosen on the same alerts.
+
 ## Try it
 
 Needs Docker and [Ollama](https://ollama.com). The model needs about 6 GB of memory.
@@ -155,7 +165,7 @@ choice of passages were made on the same samples, so expect less on other docume
 | Compare when two versions of a document were sent | an old one from the dead-letter topic must never overwrite a newer one | the clocks of several instances have to agree |
 | Embeddings inside the process (ONNX) | no key, no cost, and the search can be measured in CI | a smaller model and more memory |
 | Vectors and full text in PostgreSQL | one database, and exact comparison is fast enough for thousands of passages | needs an index at a much larger size |
-| Explain an alert from one document | several were mixed into wrong answers | an alert with two problems gets the fix for one of them |
+| Explain an alert from one document | several were mixed into wrong answers | an alert with two problems gets the fix for one of them, and at best the title of the other document |
 | Reject the whole answer for one invented source | who invents one source cannot be trusted with the others | some good answers are lost |
 | One service, split into `knowledge` and `incident` with ports and adapters | one team and one database | both parts scale together |
 | A page without a framework | two lists and one map, no second toolchain | a larger interface would need one |
@@ -170,6 +180,8 @@ choice of passages were made on the same samples, so expect less on other docume
   of three runs named a symptom as the cause.
 - A change names the original runbook, not another change. When two changes write the same section, the model gets
   both and is not told which one is newer.
+- A second document is only named for a diagnosed alert, and only its title is shown. If a change amends it, the page
+  names whichever of the two is closer to the alert and does not mention the other one.
 - There is no authentication. All ports are bound to localhost; put a proxy with a login in front before
   sharing it.
 - Whoever can write runbooks is trusted. Instructions hidden in a runbook were ignored in a test, which is no

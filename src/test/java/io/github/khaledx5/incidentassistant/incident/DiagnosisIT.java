@@ -12,6 +12,7 @@ import io.github.khaledx5.incidentassistant.incident.application.IncidentStore;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Reference;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
 import io.github.khaledx5.incidentassistant.knowledge.application.DocumentIndexer;
@@ -88,6 +89,35 @@ class DiagnosisIT {
         assertThat(chatModel.promptForAlert("ValveJammed").getUserMessage().getText())
                 .contains("Use oil.", "\"amendment\":true")
                 .doesNotContain("hammer");
+    }
+
+    @Test
+    void namesASecondRunbookThatTheModelDoesNotSee() {
+        givenRunbook("PumpLeaking", "Replace the seal.");
+        documents.index(
+                new KnowledgeDocument(
+                        "pump-pressure",
+                        DocumentType.RUNBOOK,
+                        "Pressure too high",
+                        "orders",
+                        "# Fix\nPumpLeaking: Open the bypass."),
+                Alerts.NOON);
+        chatModel.answerForAlert("PumpLeaking", () -> """
+                {"enoughEvidence": true,
+                 "cause": {"text": "The seal is worn.", "sources": [1]},
+                 "nextSteps": [{"text": "Replace it.", "sources": [1]}]}
+                """);
+
+        Incident incident = concludedIncidentFor("PumpLeaking");
+
+        assertThat(incident.conclusion().diagnosis().alsoCheck())
+                .isEqualTo(new Reference("pump-pressure", "Pressure too high"));
+        assertThat(chatModel.promptForAlert("PumpLeaking").getContents())
+                .contains("Replace the seal.")
+                .doesNotContain("bypass", "Pressure too high");
+        assertThat(new TopicReader(broker)
+                        .awaitMessage("incidents.diagnosed", incident.id().toString()))
+                .contains("\"alsoCheck\":{\"documentId\":\"pump-pressure\",\"title\":\"Pressure too high\"}");
     }
 
     @Test

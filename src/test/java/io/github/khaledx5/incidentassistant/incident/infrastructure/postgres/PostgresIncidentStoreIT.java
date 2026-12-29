@@ -8,6 +8,7 @@ import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Reference;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Statement;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import io.github.khaledx5.incidentassistant.incident.domain.IncidentStatus;
@@ -22,6 +23,7 @@ import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.JdbcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -30,10 +32,13 @@ import org.springframework.context.annotation.Import;
 class PostgresIncidentStoreIT {
 
     private static final Conclusion DIAGNOSED =
-            Conclusion.diagnosed(new Diagnosis(new Statement("Too few consumers.", List.of()), List.of()));
+            Conclusion.diagnosed(new Diagnosis(new Statement("Too few consumers.", List.of()), List.of(), null));
 
     @Autowired
     private PostgresIncidentStore store;
+
+    @Autowired
+    private JdbcClient database;
 
     @Test
     void opensAnIncidentForANewAlert() {
@@ -145,12 +150,25 @@ class PostgresIncidentStoreIT {
         Citation citation = new Citation("kafka-lag", "Kafka lag", "Lag > Fix");
         Conclusion conclusion = Conclusion.diagnosed(new Diagnosis(
                 new Statement("Too few \"consumers\".", List.of(citation)),
-                List.of(new Statement("Add consumers.", List.of(citation, citation)))));
+                List.of(new Statement("Add consumers.", List.of(citation, citation))),
+                new Reference("rebalance", "Rebalance loop")));
         Incident incident = store.open(Alerts.firing("f1"));
 
         store.conclude(incident.id(), conclusion);
 
         assertThat(store.open(Alerts.firing("f1")).conclusion()).isEqualTo(conclusion);
+    }
+
+    @Test
+    void readsADiagnosisFromBeforeOtherDocumentsWereNamed() {
+        Incident incident = store.open(Alerts.firing("f1"));
+        database.sql("UPDATE incident SET status = 'DIAGNOSED', diagnosis = :diagnosis::jsonb")
+                .param("diagnosis", """
+                        {"cause": {"text": "Too few consumers.", "citations": []}, "nextSteps": []}
+                        """)
+                .update();
+
+        assertThat(store.find(incident.id()).orElseThrow().conclusion()).isEqualTo(DIAGNOSED);
     }
 
     @Test

@@ -16,6 +16,12 @@ Two other directions were drawn with the same incident and dropped:
 - **Control tower**, dark strips coloured by status, like flight strips. Best for watching many incidents,
   but the link between a claim and its source was only a label.
 
+## Also check
+
+A second document that also fits the alert stands below the claims, in the green of the team, and **no
+thread leads to it**. That is the message: somebody wrote it, but nothing above rests on it. One sentence says the
+same in words, because a missing line is easy to overlook.
+
 ## Missing runbooks
 
 A second view for a second reader: not the person on call, but whoever has time to write a runbook. It lists the

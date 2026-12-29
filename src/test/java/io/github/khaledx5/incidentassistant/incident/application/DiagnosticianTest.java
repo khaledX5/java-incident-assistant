@@ -11,12 +11,14 @@ import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Claim;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Reference;
 import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import io.github.khaledx5.incidentassistant.incident.domain.EvidenceGate;
 import io.github.khaledx5.incidentassistant.incident.domain.ModelAnswer;
 import io.micrometer.observation.tck.TestObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistryAssert;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class DiagnosticianTest {
@@ -28,7 +30,7 @@ class DiagnosticianTest {
     private final DiagnosisModel model = mock();
     private final TestObservationRegistry observations = TestObservationRegistry.create();
     private final Diagnostician diagnostician =
-            new Diagnostician(evidenceSearch, new EvidenceGate(0.45), model, observations);
+            new Diagnostician(evidenceSearch, new EvidenceGate(0.45, 0.25), model, observations);
 
     @Test
     void doesNotEvenAskTheModelOnWeakEvidence() {
@@ -49,6 +51,36 @@ class DiagnosticianTest {
         assertThat(diagnostician.diagnose(ALERT))
                 .isEqualTo(Conclusion.diagnosed(Diagnosis.of(explanation, GOOD_EVIDENCE)));
         assertOutcome("diagnosed");
+    }
+
+    @Test
+    void namesACloseSecondDocumentWithoutShowingItToTheModel() {
+        given(evidenceSearch.findFor(ALERT)).willReturn(GOOD_EVIDENCE);
+        given(evidenceSearch.findElsewhere(ALERT, "kafka-lag")).willReturn(Optional.of(other(0.6)));
+        given(model.explain(ALERT, GOOD_EVIDENCE)).willReturn(explanationFrom(1));
+
+        assertThat(diagnostician.diagnose(ALERT).diagnosis().alsoCheck())
+                .isEqualTo(new Reference("rebalance", "Rebalance loop"));
+    }
+
+    @Test
+    void doesNotNameADocumentThatIsFarBehind() {
+        given(evidenceSearch.findFor(ALERT)).willReturn(GOOD_EVIDENCE);
+        given(evidenceSearch.findElsewhere(ALERT, "kafka-lag")).willReturn(Optional.of(other(0.5)));
+        given(model.explain(ALERT, GOOD_EVIDENCE)).willReturn(explanationFrom(1));
+
+        assertThat(diagnostician.diagnose(ALERT).diagnosis().alsoCheck()).isNull();
+    }
+
+    @Test
+    void doesNotPayForAnAnswerThatItCannotFinish() {
+        given(evidenceSearch.findFor(ALERT)).willReturn(GOOD_EVIDENCE);
+        given(evidenceSearch.findElsewhere(ALERT, "kafka-lag")).willThrow(new IllegalStateException("no database"));
+
+        assertThatIllegalStateException().isThrownBy(() -> diagnostician.diagnose(ALERT));
+
+        verifyNoInteractions(model);
+        assertOutcome("failed");
     }
 
     @Test
@@ -111,6 +143,10 @@ class DiagnosticianTest {
     private static ModelAnswer.Explanation explanationFrom(Integer... sources) {
         Claim claim = new Claim("Too few consumers.", List.of(sources));
         return new ModelAnswer.Explanation(claim, List.of(claim));
+    }
+
+    private static Evidence other(double similarity) {
+        return new Evidence("rebalance", "Rebalance loop", "Fix", "Raise the timeout.", false, similarity);
     }
 
     private static Evidence evidence(double similarity) {

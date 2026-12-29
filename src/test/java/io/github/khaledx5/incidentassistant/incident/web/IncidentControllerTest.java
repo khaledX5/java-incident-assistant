@@ -9,6 +9,7 @@ import io.github.khaledx5.incidentassistant.incident.application.IncidentStore;
 import io.github.khaledx5.incidentassistant.incident.domain.Conclusion;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Citation;
+import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Reference;
 import io.github.khaledx5.incidentassistant.incident.domain.Diagnosis.Statement;
 import io.github.khaledx5.incidentassistant.incident.domain.Incident;
 import java.util.List;
@@ -40,7 +41,8 @@ class IncidentControllerTest {
         Citation citation = new Citation("kafka-lag", "Kafka lag", "Fix");
         Diagnosis diagnosis = new Diagnosis(
                 new Statement("Too few consumers.", List.of(citation)),
-                List.of(new Statement("Add consumers.", List.of(citation))));
+                List.of(new Statement("Add consumers.", List.of(citation))),
+                new Reference("rebalance", "Rebalance loop"));
         given(incidents.find(ID)).willReturn(Optional.of(incident(Conclusion.diagnosed(diagnosis))));
 
         assertThat(mvc.get().uri("/api/v1/incidents/{id}", ID))
@@ -67,7 +69,8 @@ class IncidentControllerTest {
                             "nextSteps": [{
                               "text": "Add consumers.",
                               "citations": [{"documentId": "kafka-lag", "title": "Kafka lag", "section": "Fix"}]
-                            }]
+                            }],
+                            "alsoCheck": {"documentId": "rebalance", "title": "Rebalance loop"}
                           },
                           "receivedAt": "2026-12-24T12:00:00Z"
                         }
