@@ -42,6 +42,11 @@ final class EvaluationData {
         return List.of(JSON.readValue(read("near-misses.json"), LabelledAlert[].class));
     }
 
+    /** Alerts that need two documents. */
+    static List<SplitAlert> splitAlerts() {
+        return List.of(JSON.readValue(read("split-alerts.json"), SplitAlert[].class));
+    }
+
     private static String read(String name) {
         try (InputStream file = EvaluationData.class.getResourceAsStream("/evaluation/" + name)) {
             if (file == null) {

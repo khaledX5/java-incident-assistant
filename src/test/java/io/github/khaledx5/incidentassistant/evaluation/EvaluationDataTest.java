@@ -53,6 +53,20 @@ class EvaluationDataTest {
         });
     }
 
+    @Test
+    void expectsOnlyFixesOfBothDocumentsForAlertsThatNeedTwo() {
+        Map<String, String> documents = EvaluationData.documents().stream()
+                .collect(Collectors.toMap(KnowledgeDocument::id, KnowledgeDocument::content));
+
+        assertThat(EvaluationData.splitAlerts()).isNotEmpty().allSatisfy(alert -> {
+            assertThat(alert.expected()).hasSize(2);
+            assertThat(alert.fixedBy(
+                            alert.expected().stream().map(documents::get).toList()))
+                    .as(alert.name())
+                    .isEqualTo(2);
+        });
+    }
+
     private static Stream<String> sectionsOf(KnowledgeDocument document, MarkdownChunker chunker) {
         return chunker.chunk(document.content()).stream().map(chunk -> document.id() + "#" + chunk.section());
     }

@@ -3,6 +3,7 @@ package io.github.khaledx5.incidentassistant.evaluation;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.khaledx5.incidentassistant.PostgresTestConfiguration;
+import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.knowledge.application.DocumentIndexer;
 import io.github.khaledx5.incidentassistant.knowledge.application.KnowledgeSearch;
 import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
@@ -60,8 +61,29 @@ class AlertRetrievalEvaluationIT {
                         .isEqualTo(ranking.alert().expected())));
     }
 
+    /**
+     * The model is shown only the first of them. This keeps the reason visible: the search does find both, but
+     * with both in the prompt the model rarely solved both problems, and explained alerts it has to refuse.
+     */
+    @Test
+    void findsBothDocumentsOfAnAlertWithTwoProblems() {
+        EvaluationData.indexDocuments(indexer);
+
+        assertSoftly(softly -> EvaluationData.splitAlerts()
+                .forEach(alert -> softly.assertThat(searchFor(alert.toAlert()).stream()
+                                .map(FoundChunk::documentId)
+                                .distinct()
+                                .limit(2))
+                        .as("first two documents for " + alert.name())
+                        .containsExactlyInAnyOrderElementsOf(alert.expected())));
+    }
+
+    private List<FoundChunk> searchFor(Alert alert) {
+        return search.search(new SearchQuery(alert.text(), Optional.empty(), EVERYTHING));
+    }
+
     private Ranking rank(LabelledAlert alert) {
-        return new Ranking(alert, search.search(new SearchQuery(alert.toAlert().text(), Optional.empty(), EVERYTHING)));
+        return new Ranking(alert, searchFor(alert.toAlert()));
     }
 
     private static String report(List<Ranking> alerts) {
