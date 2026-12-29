@@ -1,11 +1,13 @@
 package io.github.khaledx5.incidentassistant.evaluation;
 
+import io.github.khaledx5.incidentassistant.knowledge.application.DocumentIndexer;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,6 +23,10 @@ final class EvaluationData {
         return Arrays.stream(JSON.readValue(read("documents.json"), DocumentEntry[].class))
                 .map(DocumentEntry::toDocument)
                 .toList();
+    }
+
+    static void indexDocuments(DocumentIndexer indexer) {
+        documents().forEach(document -> indexer.index(document, Instant.EPOCH));
     }
 
     static List<Question> questions() {

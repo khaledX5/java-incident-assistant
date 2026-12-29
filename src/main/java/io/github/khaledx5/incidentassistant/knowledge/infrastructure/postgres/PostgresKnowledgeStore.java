@@ -4,9 +4,10 @@ import io.github.khaledx5.incidentassistant.knowledge.application.EmbeddedChunk;
 import io.github.khaledx5.incidentassistant.knowledge.application.KnowledgeStore;
 import io.github.khaledx5.incidentassistant.knowledge.domain.Chunk;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,15 +16,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 class PostgresKnowledgeStore implements KnowledgeStore {
 
+    private static final String CONFIRM_DOCUMENT = """
+            UPDATE knowledge_document
+            SET submitted_at = greatest(submitted_at, ?)
+            WHERE id = ? AND content_hash = ?
+            """;
+
+    /**
+     * The time is compared in the same statement that writes. Reading it first would let two consumers both
+     * see an old version and the slower one overwrite the newer text.
+     */
     private static final String UPSERT_DOCUMENT = """
-            INSERT INTO knowledge_document (id, type, title, service, content_hash)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO knowledge_document (id, type, title, service, content_hash, submitted_at)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT (id) DO UPDATE
             SET type = excluded.type,
                 title = excluded.title,
                 service = excluded.service,
                 content_hash = excluded.content_hash,
+                submitted_at = excluded.submitted_at,
                 indexed_at = now()
+            WHERE knowledge_document.submitted_at <= excluded.submitted_at
             """;
 
     private static final String INSERT_CHUNK = """
@@ -38,27 +51,29 @@ class PostgresKnowledgeStore implements KnowledgeStore {
     }
 
     @Override
-    public Optional<String> contentHashOf(String documentId) {
-        return jdbc
-                .queryForList("SELECT content_hash FROM knowledge_document WHERE id = ?", String.class, documentId)
-                .stream()
-                .findFirst();
+    public boolean confirmUnchanged(KnowledgeDocument document, Instant submittedAt) {
+        return jdbc.update(CONFIRM_DOCUMENT, Timestamp.from(submittedAt), document.id(), document.contentHash()) > 0;
     }
 
     @Override
     @Transactional
-    public void replace(KnowledgeDocument document, List<EmbeddedChunk> chunks) {
-        jdbc.update(
+    public boolean replace(KnowledgeDocument document, Instant submittedAt, List<EmbeddedChunk> chunks) {
+        int stored = jdbc.update(
                 UPSERT_DOCUMENT,
                 document.id(),
                 document.type().name(),
                 document.title(),
                 document.service(),
-                document.contentHash());
+                document.contentHash(),
+                Timestamp.from(submittedAt));
+        if (stored == 0) {
+            return false;
+        }
         jdbc.update("DELETE FROM knowledge_chunk WHERE document_id = ?", document.id());
         jdbc.batchUpdate(
                 INSERT_CHUNK,
                 chunks.stream().map(embedded -> chunkRow(document, embedded)).toList());
+        return true;
     }
 
     private static Object[] chunkRow(KnowledgeDocument document, EmbeddedChunk embedded) {

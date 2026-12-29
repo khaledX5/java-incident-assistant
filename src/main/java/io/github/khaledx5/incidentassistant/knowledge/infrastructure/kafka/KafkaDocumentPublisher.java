@@ -5,6 +5,7 @@ import io.github.khaledx5.incidentassistant.knowledge.application.DocumentPublis
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import io.github.khaledx5.incidentassistant.messaging.ConfirmedSender;
 import io.github.khaledx5.incidentassistant.messaging.MessageNotSentException;
+import java.time.Clock;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,15 +18,17 @@ import org.springframework.stereotype.Component;
 class KafkaDocumentPublisher implements DocumentPublisher {
 
     private final ConfirmedSender sender;
+    private final Clock clock;
 
-    KafkaDocumentPublisher(ConfirmedSender sender) {
+    KafkaDocumentPublisher(ConfirmedSender sender, Clock clock) {
         this.sender = sender;
+        this.clock = clock;
     }
 
     @Override
     public void publish(KnowledgeDocument document) {
         try {
-            sender.send(KnowledgeTopics.DOCUMENTS, document.id(), DocumentSubmitted.from(document));
+            sender.send(KnowledgeTopics.DOCUMENTS, document.id(), DocumentSubmitted.from(document, clock.instant()));
         } catch (MessageNotSentException ex) {
             throw new DocumentNotQueuedException(document.id(), ex);
         }

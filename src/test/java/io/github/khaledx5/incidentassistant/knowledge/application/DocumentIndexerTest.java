@@ -7,9 +7,9 @@ import static org.assertj.core.api.Assertions.fail;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import io.github.khaledx5.incidentassistant.knowledge.domain.MarkdownChunker;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class DocumentIndexerTest {
@@ -23,15 +23,16 @@ class DocumentIndexerTest {
 
     private final List<EmbeddedChunk> stored = new ArrayList<>();
     private String storedHash;
+    private boolean newerIsStored;
     private final KnowledgeStore store = new KnowledgeStore() {
         @Override
-        public Optional<String> contentHashOf(String documentId) {
-            return Optional.ofNullable(storedHash);
+        public boolean confirmUnchanged(KnowledgeDocument document, Instant submittedAt) {
+            return document.contentHash().equals(storedHash);
         }
 
         @Override
-        public void replace(KnowledgeDocument document, List<EmbeddedChunk> chunks) {
-            stored.addAll(chunks);
+        public boolean replace(KnowledgeDocument document, Instant submittedAt, List<EmbeddedChunk> chunks) {
+            return !newerIsStored && stored.addAll(chunks);
         }
     };
 
@@ -43,7 +44,7 @@ class DocumentIndexerTest {
             return texts.stream().map(text -> new float[] {text.length()}).toList();
         };
 
-        indexer(embedder).index(DOCUMENT);
+        indexer(embedder).index(DOCUMENT, Instant.EPOCH);
 
         assertThat(embeddedTexts)
                 .containsExactly(
@@ -62,7 +63,7 @@ class DocumentIndexerTest {
     void skipsAVersionThatIsAlreadyStored() {
         storedHash = DOCUMENT.contentHash();
 
-        indexer(texts -> fail("nothing should be embedded")).index(DOCUMENT);
+        indexer(texts -> fail("nothing should be embedded")).index(DOCUMENT, Instant.EPOCH);
 
         assertThat(stored).isEmpty();
     }
@@ -71,15 +72,25 @@ class DocumentIndexerTest {
     void indexesAChangedVersion() {
         storedHash = "the hash of an older version";
 
-        indexer(texts -> texts.stream().map(text -> new float[] {1}).toList()).index(DOCUMENT);
+        indexer(texts -> texts.stream().map(text -> new float[] {1}).toList()).index(DOCUMENT, Instant.EPOCH);
 
         assertThat(stored).hasSize(2);
+    }
+
+    /** It must not look like a failure, or the message would be tried again and end in the dead-letter topic. */
+    @Test
+    void acceptsThatANewerVersionIsStored() {
+        newerIsStored = true;
+
+        indexer(texts -> texts.stream().map(text -> new float[] {1}).toList()).index(DOCUMENT, Instant.EPOCH);
+
+        assertThat(stored).isEmpty();
     }
 
     @Test
     void storesNothingWhenAnEmbeddingIsMissing() {
         assertThatIllegalStateException()
-                .isThrownBy(() -> indexer(texts -> List.of(new float[] {1})).index(DOCUMENT));
+                .isThrownBy(() -> indexer(texts -> List.of(new float[] {1})).index(DOCUMENT, Instant.EPOCH));
 
         assertThat(stored).isEmpty();
     }

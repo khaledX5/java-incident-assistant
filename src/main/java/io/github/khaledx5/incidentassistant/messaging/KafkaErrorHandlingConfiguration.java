@@ -20,9 +20,8 @@ import org.springframework.util.backoff.ExponentialBackOff;
 /**
  * Retries a failed message in place, then moves it to the dead-letter topic of its topic.
  *
- * <p>Retry topics would let the messages behind a failed one overtake it. Here order matters: an old
- * version of a document that is retried after the next version was indexed would bring the old text
- * back. The price is that a failing message holds up its partition for the length of the retries.
+ * <p>Messages with the same key are handled in the order they were sent, without the extra topics that a
+ * delayed retry needs. The price is that a failing message holds up its partition during the retries.
  */
 @Configuration(proxyBeanMethods = false)
 class KafkaErrorHandlingConfiguration {

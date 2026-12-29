@@ -61,7 +61,7 @@ class RetrievalEvaluationIT {
 
     @Test
     void hybridSearchKeepsItsQuality() throws IOException {
-        EvaluationData.documents().forEach(indexer::index);
+        EvaluationData.indexDocuments(indexer);
 
         Map<String, List<Result>> resultsByMode = new LinkedHashMap<>();
         resultsByMode.put("Meaning only", ask(this::byMeaning));

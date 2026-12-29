@@ -46,7 +46,7 @@ class AlertRetrievalEvaluationIT {
 
     @Test
     void putsTheRightDocumentFirst() throws IOException {
-        EvaluationData.documents().forEach(indexer::index);
+        EvaluationData.indexDocuments(indexer);
         List<Ranking> alerts = Stream.concat(EvaluationData.alerts().stream(), EvaluationData.nearMisses().stream())
                 .map(this::rank)
                 .toList();

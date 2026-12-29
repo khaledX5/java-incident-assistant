@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import io.github.khaledx5.incidentassistant.IntegrationTest;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,8 +48,33 @@ class DocumentSubmittedListenerIT {
         assertThat(chunkIds("listener-repeated")).isEqualTo(chunkIds);
     }
 
+    /** Somebody replays the dead-letter topic after the author has already sent a corrected version. */
+    @Test
+    void keepsTheNewerVersionWhenAnOlderOneArrivesLate() {
+        Instant corrected = Instant.now();
+        send("listener-late", "Roll back.", corrected);
+        send("listener-late", "Restart it.", corrected.minusSeconds(60));
+        send("listener-late-marker", "marker");
+
+        awaitChunks("listener-late-marker", "marker");
+        awaitChunks("listener-late", "Roll back.");
+    }
+
+    @Test
+    void datesAMessageWithoutATimeByItsKafkaTimestamp() {
+        send("listener-undated", "Restart it.", null);
+        send("listener-undated", "Roll back.", null);
+
+        awaitChunks("listener-undated", "Roll back.");
+    }
+
     private void send(String id, String content) {
-        DocumentSubmitted message = new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content);
+        send(id, content, Instant.now());
+    }
+
+    private void send(String id, String content, Instant submittedAt) {
+        DocumentSubmitted message =
+                new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content, submittedAt);
         kafka.send(KnowledgeTopics.DOCUMENTS, PARTITION, id, message).join();
     }
 

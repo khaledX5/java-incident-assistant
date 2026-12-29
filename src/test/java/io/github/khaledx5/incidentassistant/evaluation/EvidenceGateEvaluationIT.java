@@ -35,7 +35,7 @@ class EvidenceGateEvaluationIT {
 
     @Test
     void letsOnlyCoveredAlertsThrough() {
-        EvaluationData.documents().forEach(indexer::index);
+        EvaluationData.indexDocuments(indexer);
         List<LabelledAlert> alerts = EvaluationData.alerts();
         assertThat(alerts).hasSize(20);
 
@@ -53,7 +53,7 @@ class EvidenceGateEvaluationIT {
     /** A cause or a fix that the model was not shown cannot be in its answer. */
     @Test
     void showsTheDiagnosisAndTheFixOfTheRightRunbook() {
-        EvaluationData.documents().forEach(indexer::index);
+        EvaluationData.indexDocuments(indexer);
 
         assertSoftly(softly -> EvaluationData.alerts().stream()
                 .filter(LabelledAlert::isCovered)

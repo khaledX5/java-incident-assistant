@@ -3,6 +3,7 @@ package io.github.khaledx5.incidentassistant.knowledge.application;
 import io.github.khaledx5.incidentassistant.knowledge.domain.Chunk;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import io.github.khaledx5.incidentassistant.knowledge.domain.MarkdownChunker;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Service;
  * Makes a document searchable: splits it, embeds every chunk and stores the result.
  *
  * <p>A version that is already stored is skipped, so handling the same message twice is safe and
- * sending every runbook again after a small edit only costs the edited one.
+ * sending every runbook again after a small edit only costs the edited one. A version that arrives after a
+ * newer one, for example because somebody replays the dead-letter topic, is dropped.
  */
 @Service
 public class DocumentIndexer {
@@ -30,10 +32,9 @@ public class DocumentIndexer {
         this.store = store;
     }
 
-    public void index(KnowledgeDocument document) {
-        if (store.contentHashOf(document.id())
-                .filter(document.contentHash()::equals)
-                .isPresent()) {
+    /** @param submittedAt when the author sent this version; the latest one wins, in whatever order they arrive */
+    public void index(KnowledgeDocument document, Instant submittedAt) {
+        if (store.confirmUnchanged(document, submittedAt)) {
             log.info("Document {} has not changed, nothing to index", document.id());
             return;
         }
@@ -41,7 +42,10 @@ public class DocumentIndexer {
         // Embedding is the slow part, so it is finished before the store opens a transaction.
         List<float[]> embeddings = embedder.embed(
                 chunks.stream().map(chunk -> textToEmbed(document, chunk)).toList());
-        store.replace(document, pair(chunks, embeddings));
+        if (!store.replace(document, submittedAt, pair(chunks, embeddings))) {
+            log.warn("Dropped a version of document {} from {}, a newer one is stored", document.id(), submittedAt);
+            return;
+        }
         log.info("Indexed document {} as {} chunks", document.id(), chunks.size());
     }
 

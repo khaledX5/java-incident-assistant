@@ -97,12 +97,14 @@ class DiagnosisIT {
 
     private void givenRunbook(String topic, String fix) {
         embeddingModel.treatAsAlike(topic);
-        documents.index(new KnowledgeDocument(
-                topic.toLowerCase(Locale.ROOT),
-                DocumentType.RUNBOOK,
-                topic + " runbook",
-                "orders",
-                "# Fix\n" + topic + ": " + fix));
+        documents.index(
+                new KnowledgeDocument(
+                        topic.toLowerCase(Locale.ROOT),
+                        DocumentType.RUNBOOK,
+                        topic + " runbook",
+                        "orders",
+                        "# Fix\n" + topic + ": " + fix),
+                Alerts.NOON);
     }
 
     private Conclusion conclusionFor(String alertName) {

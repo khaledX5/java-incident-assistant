@@ -59,7 +59,7 @@ class AnswerEvaluation {
     void diagnosesCoveredAlertsAndRefusesTheOthers() throws IOException {
         // A run that breaks off must not leave the report of an older one behind.
         Files.deleteIfExists(REPORT);
-        EvaluationData.documents().forEach(indexer::index);
+        EvaluationData.indexDocuments(indexer);
         List<Result> covered = diagnose(EvaluationData.alerts().stream().filter(LabelledAlert::isCovered));
         List<Result> uncovered = diagnose(EvaluationData.alerts().stream().filter(alert -> !alert.isCovered()));
         List<Result> nearMisses = diagnose(EvaluationData.nearMisses().stream());

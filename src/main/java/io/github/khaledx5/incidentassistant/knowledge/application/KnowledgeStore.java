@@ -1,15 +1,22 @@
 package io.github.khaledx5.incidentassistant.knowledge.application;
 
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
+import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 /** Keeps the searchable form of every document. */
 public interface KnowledgeStore {
 
-    /** The {@link KnowledgeDocument#contentHash() content hash} of the stored version, if there is one. */
-    Optional<String> contentHashOf(String documentId);
+    /**
+     * Whether exactly this version is stored, see {@link KnowledgeDocument#contentHash()}. If so, it now
+     * counts as submitted at the given time, unless it already had a later one.
+     */
+    boolean confirmUnchanged(KnowledgeDocument document, Instant submittedAt);
 
-    /** Stores the document with its chunks, in place of any earlier version. All or nothing. */
-    void replace(KnowledgeDocument document, List<EmbeddedChunk> chunks);
+    /**
+     * Stores the document with its chunks, in place of the stored version. All or nothing.
+     *
+     * @return false when the stored version was submitted later; then nothing changes
+     */
+    boolean replace(KnowledgeDocument document, Instant submittedAt, List<EmbeddedChunk> chunks);
 }

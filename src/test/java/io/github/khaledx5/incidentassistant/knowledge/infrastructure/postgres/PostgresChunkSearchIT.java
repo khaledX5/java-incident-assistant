@@ -9,6 +9,7 @@ import io.github.khaledx5.incidentassistant.knowledge.domain.Chunk;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -177,7 +178,9 @@ class PostgresChunkSearchIT {
 
     private void store(String id, String service, EmbeddedChunk... chunks) {
         store.replace(
-                new KnowledgeDocument(id, DocumentType.RUNBOOK, "Title of " + id, service, "content"), List.of(chunks));
+                new KnowledgeDocument(id, DocumentType.RUNBOOK, "Title of " + id, service, "content"),
+                Instant.EPOCH,
+                List.of(chunks));
     }
 
     private static EmbeddedChunk chunk(int position, String text, float x, float y) {

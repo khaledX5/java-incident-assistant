@@ -9,6 +9,7 @@ import io.github.khaledx5.incidentassistant.TopicReader;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
@@ -92,7 +93,8 @@ class DocumentFailureIT {
     }
 
     private void send(String id, String content) {
-        DocumentSubmitted message = new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content);
+        DocumentSubmitted message =
+                new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content, Instant.now());
         kafka.send(KnowledgeTopics.DOCUMENTS, PARTITION, id, message).join();
     }
 
