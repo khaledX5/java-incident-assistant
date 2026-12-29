@@ -125,6 +125,17 @@ function emptyMap(status) {
     );
 }
 
+/** Above everything else, because the steps may come from the change that is not valid. */
+function conflictNote(conflicts) {
+    return element(
+        "section",
+        { class: "conflict" },
+        element("h2", {}, "More than one change of the same section"),
+        element("p", {}, "None of them is newer, and the steps below may mix them. Find out which one is valid before you act."),
+        element("ul", {}, ...conflicts.map(({ title, section }) => element("li", {}, `${title}, ${section}`))),
+    );
+}
+
 /** A document the model has not seen. No thread leads to it, because no claim rests on it. */
 function alsoCheck({ title }) {
     return element(
@@ -217,6 +228,7 @@ function showIncident(incident) {
     main.replaceChildren(
         element("h1", {}, alert.name),
         ...about(alert),
+        ...(diagnosis?.conflicts.length ? [conflictNote(diagnosis.conflicts)] : []),
         diagnosis ? evidenceMap(diagnosis) : emptyMap(status),
     );
 }

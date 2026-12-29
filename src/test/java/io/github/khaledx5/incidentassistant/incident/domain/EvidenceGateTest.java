@@ -42,6 +42,6 @@ class EvidenceGateTest {
     }
 
     private static Evidence evidence(double similarity) {
-        return new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, similarity);
+        return new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, false, similarity);
     }
 }

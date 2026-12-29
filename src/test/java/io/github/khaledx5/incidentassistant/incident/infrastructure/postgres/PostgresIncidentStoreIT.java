@@ -31,8 +31,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Import({PostgresTestConfiguration.class, PostgresIncidentStore.class})
 class PostgresIncidentStoreIT {
 
-    private static final Conclusion DIAGNOSED =
-            Conclusion.diagnosed(new Diagnosis(new Statement("Too few consumers.", List.of()), List.of(), null));
+    private static final Conclusion DIAGNOSED = Conclusion.diagnosed(
+            new Diagnosis(new Statement("Too few consumers.", List.of()), List.of(), null, List.of()));
 
     @Autowired
     private PostgresIncidentStore store;
@@ -151,7 +151,8 @@ class PostgresIncidentStoreIT {
         Conclusion conclusion = Conclusion.diagnosed(new Diagnosis(
                 new Statement("Too few \"consumers\".", List.of(citation)),
                 List.of(new Statement("Add consumers.", List.of(citation, citation))),
-                new Reference("rebalance", "Rebalance loop")));
+                new Reference("rebalance", "Rebalance loop"),
+                List.of(citation)));
         Incident incident = store.open(Alerts.firing("f1"));
 
         store.conclude(incident.id(), conclusion);
@@ -160,7 +161,7 @@ class PostgresIncidentStoreIT {
     }
 
     @Test
-    void readsADiagnosisFromBeforeOtherDocumentsWereNamed() {
+    void readsADiagnosisFromBeforeOtherDocumentsAndConflictsWereNamed() {
         Incident incident = store.open(Alerts.firing("f1"));
         database.sql("UPDATE incident SET status = 'DIAGNOSED', diagnosis = :diagnosis::jsonb")
                 .param("diagnosis", """

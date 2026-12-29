@@ -42,7 +42,8 @@ class IncidentControllerTest {
         Diagnosis diagnosis = new Diagnosis(
                 new Statement("Too few consumers.", List.of(citation)),
                 List.of(new Statement("Add consumers.", List.of(citation))),
-                new Reference("rebalance", "Rebalance loop"));
+                new Reference("rebalance", "Rebalance loop"),
+                List.of(new Citation("may-a", "Change A", "Fix")));
         given(incidents.find(ID)).willReturn(Optional.of(incident(Conclusion.diagnosed(diagnosis))));
 
         assertThat(mvc.get().uri("/api/v1/incidents/{id}", ID))
@@ -70,7 +71,8 @@ class IncidentControllerTest {
                               "text": "Add consumers.",
                               "citations": [{"documentId": "kafka-lag", "title": "Kafka lag", "section": "Fix"}]
                             }],
-                            "alsoCheck": {"documentId": "rebalance", "title": "Rebalance loop"}
+                            "alsoCheck": {"documentId": "rebalance", "title": "Rebalance loop"},
+                            "conflicts": [{"documentId": "may-a", "title": "Change A", "section": "Fix"}]
                           },
                           "receivedAt": "2026-12-24T12:00:00Z"
                         }

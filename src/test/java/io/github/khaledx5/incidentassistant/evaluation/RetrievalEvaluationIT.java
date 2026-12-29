@@ -14,6 +14,7 @@ import io.github.khaledx5.incidentassistant.knowledge.domain.SearchQuery;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -83,15 +84,16 @@ class RetrievalEvaluationIT {
 
     private List<FoundChunk> byMeaning(String question) {
         float[] embedding = embedder.embed(List.of(question)).getFirst();
-        return chunks.byMeaning(embedding, Optional.empty(), DEPTH);
+        return chunks.byMeaning(embedding, Optional.empty(), DEPTH, Instant.EPOCH);
     }
 
     private List<FoundChunk> byWords(String question) {
-        return chunks.byWords(question, embedder.embed(List.of(question)).getFirst(), Optional.empty(), DEPTH);
+        return chunks.byWords(
+                question, embedder.embed(List.of(question)).getFirst(), Optional.empty(), DEPTH, Instant.EPOCH);
     }
 
     private List<FoundChunk> byBoth(String question) {
-        return hybrid.search(new SearchQuery(question, Optional.empty(), DEPTH));
+        return hybrid.search(new SearchQuery(question, Optional.empty(), DEPTH, Instant.EPOCH));
     }
 
     private static List<Result> ask(Function<String, List<FoundChunk>> search) {

@@ -14,10 +14,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DiagnosisTest {
 
     private static final List<Evidence> EVIDENCE = List.of(
-            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", false, 0.8),
-            new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, 0.7),
+            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", false, false, 0.8),
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, false, 0.7),
             // A long section is stored as several passages.
-            new Evidence("kafka-lag", "Kafka lag", "Fix", "Up to one per partition.", false, 0.6));
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Up to one per partition.", false, false, 0.6));
 
     @Test
     void namesTheSourceOfEveryStatement() {
@@ -34,6 +34,22 @@ class DiagnosisTest {
                 .containsExactly(
                         new Statement("Add consumers.", List.of(fix)),
                         new Statement("Watch the lag.", List.of(symptoms, fix)));
+    }
+
+    @Test
+    void namesTheChangesThatContradictEachOtherOnce() {
+        List<Evidence> evidence = List.of(
+                new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", false, false, 0.8),
+                new Evidence("may-a", "Change A", "Fix", "Wait.", true, true, 0.7),
+                new Evidence("may-a", "Change A", "Fix", "Then check.", true, true, 0.7),
+                new Evidence("may-b", "Change B", "Fix", "Restart.", true, true, 0.7));
+        Claim claim = new Claim("Lag grows.", List.of(1));
+
+        Diagnosis diagnosis = Diagnosis.of(new ModelAnswer.Explanation(claim, List.of(claim)), evidence);
+
+        assertThat(diagnosis.conflicts())
+                .containsExactly(new Citation("may-a", "Change A", "Fix"), new Citation("may-b", "Change B", "Fix"));
+        assertThat(diagnosis.withAlsoCheck(evidence.getFirst()).conflicts()).isEqualTo(diagnosis.conflicts());
     }
 
     @Test

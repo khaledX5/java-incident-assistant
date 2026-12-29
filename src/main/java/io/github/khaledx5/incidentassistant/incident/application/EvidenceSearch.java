@@ -5,7 +5,7 @@ import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import java.util.List;
 import java.util.Optional;
 
-/** Looks up what the team already knows about a problem. */
+/** Looks up what the team already knew about a problem when it began: a later change is left out. */
 public interface EvidenceSearch {
 
     /**

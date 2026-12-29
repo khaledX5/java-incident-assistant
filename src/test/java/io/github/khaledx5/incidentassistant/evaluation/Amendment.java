@@ -24,7 +24,8 @@ record Amendment(
         String oldFix) {
 
     KnowledgeDocument toDocument() {
-        return new KnowledgeDocument(id, DocumentType.RUNBOOK, title, service, content, Optional.of(amends));
+        return new KnowledgeDocument(
+                id, DocumentType.RUNBOOK, title, service, content, Optional.of(amends), Optional.empty());
     }
 
     /** The alert, now expecting the new fix. */

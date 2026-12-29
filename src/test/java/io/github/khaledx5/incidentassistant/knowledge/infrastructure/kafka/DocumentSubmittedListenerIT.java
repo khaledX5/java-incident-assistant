@@ -78,7 +78,8 @@ class DocumentSubmittedListenerIT {
                 "Title",
                 "checkout",
                 "Roll back.",
-                Optional.of("listener-base"));
+                Optional.of("listener-base"),
+                Optional.of(Instant.parse("2026-06-01T00:00:00Z")));
         kafka.send(
                         KnowledgeTopics.DOCUMENTS,
                         PARTITION,
@@ -87,10 +88,12 @@ class DocumentSubmittedListenerIT {
                 .join();
         awaitChunks("listener-amendment", "Roll back.");
 
-        assertThat(jdbc.sql("SELECT amends FROM knowledge_document WHERE id = 'listener-amendment'")
+        assertThat(jdbc.sql(
+                                "SELECT amends || ' ' || extract(epoch FROM effective_from)::bigint FROM knowledge_document WHERE id = 'listener-amendment'")
                         .query(String.class)
                         .single())
-                .isEqualTo("listener-base");
+                .isEqualTo(
+                        "listener-base " + Instant.parse("2026-06-01T00:00:00Z").getEpochSecond());
     }
 
     private void send(String id, String content) {
@@ -99,7 +102,7 @@ class DocumentSubmittedListenerIT {
 
     private void send(String id, String content, Instant submittedAt) {
         DocumentSubmitted message =
-                new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content, null, submittedAt);
+                new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content, null, null, submittedAt);
         kafka.send(KnowledgeTopics.DOCUMENTS, PARTITION, id, message).join();
     }
 

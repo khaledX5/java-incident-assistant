@@ -22,6 +22,12 @@ A second document that also fits the alert stands below the claims, in the green
 thread leads to it**. That is the message: somebody wrote it, but nothing above rests on it. One sentence says the
 same in words, because a missing line is easy to overlook.
 
+## Changes that write the same section
+
+When two changes write the same section and none is newer, a filled band above the map says so and names them. It is
+the only filled warning on the page. It stands above the steps, because those may come from the change that is not
+valid, and somebody under pressure reads the first step and starts.
+
 ## Missing runbooks
 
 A second view for a second reader: not the person on call, but whoever has time to write a runbook. It lists the

@@ -9,11 +9,15 @@ import java.util.List;
  * @param nextSteps what to do, the first step first
  * @param alsoCheck another document that fits the alert as well or nearly as well, or null. The model has not seen it, so
  *     nothing in the diagnosis rests on it. Null as well in diagnoses that were stored before this existed.
+ * @param conflicts the passages that write the same section in different ways while none of them is newer. The
+ *     model has seen them all, so a person has to decide which one is valid. Usually empty.
  */
-public record Diagnosis(Statement cause, List<Statement> nextSteps, Reference alsoCheck) {
+public record Diagnosis(Statement cause, List<Statement> nextSteps, Reference alsoCheck, List<Citation> conflicts) {
 
     public Diagnosis {
         nextSteps = List.copyOf(nextSteps);
+        // Missing in diagnoses that were stored before this existed.
+        conflicts = conflicts == null ? List.of() : List.copyOf(conflicts);
     }
 
     /**
@@ -30,11 +34,16 @@ public record Diagnosis(Statement cause, List<Statement> nextSteps, Reference al
                 explanation.nextSteps().stream()
                         .map(step -> Statement.of(step, evidence))
                         .toList(),
-                null);
+                null,
+                evidence.stream()
+                        .filter(Evidence::contested)
+                        .map(Citation::of)
+                        .distinct()
+                        .toList());
     }
 
     public Diagnosis withAlsoCheck(Evidence other) {
-        return new Diagnosis(cause, nextSteps, new Reference(other.documentId(), other.title()));
+        return new Diagnosis(cause, nextSteps, new Reference(other.documentId(), other.title()), conflicts);
     }
 
     /** Points to a document as a whole. */

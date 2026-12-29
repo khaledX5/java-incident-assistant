@@ -93,8 +93,8 @@ class DocumentFailureIT {
     }
 
     private void send(String id, String content) {
-        DocumentSubmitted message =
-                new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content, null, Instant.now());
+        DocumentSubmitted message = new DocumentSubmitted(
+                id, DocumentType.RUNBOOK, "Title", "checkout", content, null, null, Instant.now());
         kafka.send(KnowledgeTopics.DOCUMENTS, PARTITION, id, message).join();
     }
 

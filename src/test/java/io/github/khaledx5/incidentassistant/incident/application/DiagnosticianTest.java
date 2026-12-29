@@ -146,10 +146,10 @@ class DiagnosticianTest {
     }
 
     private static Evidence other(double similarity) {
-        return new Evidence("rebalance", "Rebalance loop", "Fix", "Raise the timeout.", false, similarity);
+        return new Evidence("rebalance", "Rebalance loop", "Fix", "Raise the timeout.", false, false, similarity);
     }
 
     private static Evidence evidence(double similarity) {
-        return new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, similarity);
+        return new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, false, similarity);
     }
 }

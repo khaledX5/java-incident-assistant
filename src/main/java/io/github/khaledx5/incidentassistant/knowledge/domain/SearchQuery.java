@@ -1,5 +1,6 @@
 package io.github.khaledx5.incidentassistant.knowledge.domain;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -8,8 +9,9 @@ import java.util.Optional;
  * @param text what to look for, in plain words or copied from an alert
  * @param service only look at documents about this service; empty means all of them
  * @param limit most chunks to return
+ * @param at leave out amendments that were not valid yet at this time
  */
-public record SearchQuery(String text, Optional<String> service, int limit) {
+public record SearchQuery(String text, Optional<String> service, int limit, Instant at) {
 
     public SearchQuery {
         if (text == null || text.isBlank()) {

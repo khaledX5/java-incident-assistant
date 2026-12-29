@@ -57,10 +57,19 @@ answers; it cannot repeat what it does not see.
 Write such a section in full. What is still valid in the old one, such as a warning, has to be repeated, because
 the old section is gone as a whole. Its headings have to be the same as in the original.
 
+A change can say from when it is valid, in `effectiveFrom`. An alert is explained with what was valid **when it began**:
+
+- Of several changes of one section, the newest valid one replaces the original and the older changes.
+- A change that is not valid yet is not found at all.
+- A change without a date is valid from the start and older than every one with a date.
+- When two have the same date, or both have none, nothing is guessed. The model gets both, and the page and the API
+  (`diagnosis.conflicts`) tell the engineer to find out which one is valid.
+
 ## When two documents fit
 
-An alert can have two problems at once, each in another runbook or postmortem. The model still gets only the best one, because
-with two it explained alerts that it has to refuse. The page and the API name the other one next to the diagnosis:
+An alert can have two problems at once, each in another runbook or postmortem. The model still gets only the best
+one, because with two it explained alerts that it has to refuse. The page and the API name the other
+one next to the diagnosis:
 **also check**, in the API `diagnosis.alsoCheck`. It is named when it is similar enough to the alert by itself and
 not far behind the first one (`incident.evidence.max-lead`).
 
@@ -94,11 +103,13 @@ curl -X POST http://localhost:8080/api/v1/alerts -H 'Content-Type: application/j
 }'
 ```
 
-To change the fix later, send the change and then the alert again with another `fingerprint`:
+To change the fix later, send the change and then the alert again with another `fingerprint` and a `startsAt` after
+the change:
 
 ```bash
 curl -X PUT http://localhost:8080/api/v1/documents/orders-lag-june -H 'Content-Type: application/json' -d '{
   "type": "RUNBOOK", "title": "Change of June: no more consumers", "service": "orders", "amends": "orders-lag",
+  "effectiveFrom": "2026-06-01T00:00:00Z",
   "content": "## Mitigation\nCancel the slow query and wait. Do not add consumers, the database is at its limit."
 }'
 ```
@@ -116,7 +127,7 @@ or less. On Linux, see the note about Ollama in [compose.yaml](compose.yaml).
 
 | Request | |
 | --- | --- |
-| `PUT /api/v1/documents/{id}` | add or replace a runbook or postmortem (Markdown); `amends` is the id of the one it changes, if any |
+| `PUT /api/v1/documents/{id}` | add or replace a runbook or postmortem (Markdown); `amends` is the id of the one it changes and `effectiveFrom` the time from when that is valid, both optional |
 | `POST /api/v1/alerts` | Alertmanager webhook |
 | `GET /api/v1/incidents?limit=20` | the latest incidents |
 | `GET /api/v1/incidents/{id}` | one incident with its diagnosis |
@@ -178,8 +189,11 @@ choice of passages were made on the same samples, so expect less on other docume
   left out, and that can be the fix. Short runbooks, one per problem, work best.
 - With a changed runbook the fix was right in every run, but the cause was not: for the full PostgreSQL disk, two
   of three runs named a symptom as the cause.
-- A change names the original runbook, not another change. When two changes write the same section, the model gets
-  both and is not told which one is newer.
+- A change names the original runbook, not another change. Two changes only count as writing the same section when
+  the headings are the same; under different headings the model gets both, and nobody is warned. The same goes for text
+  right below the title of the document and for text without a heading, so give a change the heading of its section.
+- A change has a start but no end. To take one back, send another change with the old text and a later
+  `effectiveFrom`.
 - A second document is only named for a diagnosed alert, and only its title is shown. If a change amends it, the page
   names whichever of the two is closer to the alert and does not mention the other one.
 - There is no authentication. All ports are bound to localhost; put a proxy with a login in front before

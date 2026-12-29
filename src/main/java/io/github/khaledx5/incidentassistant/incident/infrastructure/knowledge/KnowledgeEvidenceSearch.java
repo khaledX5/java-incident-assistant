@@ -28,14 +28,16 @@ class KnowledgeEvidenceSearch implements EvidenceSearch {
 
     @Override
     public List<Evidence> findFor(Alert alert) {
-        return knowledge.searchDocument(new SearchQuery(alert.text(), ANY_SERVICE, passages)).stream()
+        return knowledge.searchDocument(new SearchQuery(alert.text(), ANY_SERVICE, passages, alert.startsAt())).stream()
                 .map(KnowledgeEvidenceSearch::evidence)
                 .toList();
     }
 
     @Override
     public Optional<Evidence> findElsewhere(Alert alert, String documentId) {
-        return knowledge.searchElsewhere(alert.text(), documentId).map(KnowledgeEvidenceSearch::evidence);
+        return knowledge
+                .searchElsewhere(alert.text(), documentId, alert.startsAt())
+                .map(KnowledgeEvidenceSearch::evidence);
     }
 
     private static Evidence evidence(FoundChunk chunk) {
@@ -45,6 +47,7 @@ class KnowledgeEvidenceSearch implements EvidenceSearch {
                 chunk.section(),
                 chunk.text(),
                 chunk.amendment(),
+                chunk.contested(),
                 chunk.similarity());
     }
 }

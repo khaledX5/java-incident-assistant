@@ -4,7 +4,9 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -20,9 +22,17 @@ import java.util.stream.Stream;
  * @param content markdown body
  * @param amends id of the document that this one changes, if there is one. Whoever is shown one of them is
  *     shown the other as well. An amendment names the original document and not another amendment.
+ * @param effectiveFrom from when an amendment is valid. Without it, it is valid from the start and older than
+ *     every one with a date.
  */
 public record KnowledgeDocument(
-        String id, DocumentType type, String title, String service, String content, Optional<String> amends) {
+        String id,
+        DocumentType type,
+        String title,
+        String service,
+        String content,
+        Optional<String> amends,
+        Optional<Instant> effectiveFrom) {
 
     /** Lowercase words joined by single hyphens. */
     public static final String SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*+";
@@ -44,11 +54,14 @@ public record KnowledgeDocument(
         if (amends.filter(id::equals).isPresent()) {
             throw new IllegalArgumentException("amends must be the id of another document");
         }
+        if (effectiveFrom.isPresent() && amends.isEmpty()) {
+            throw new IllegalArgumentException("effectiveFrom must only be given together with amends");
+        }
     }
 
     /** A document that amends no other. */
     public KnowledgeDocument(String id, DocumentType type, String title, String service, String content) {
-        this(id, type, title, service, content, Optional.empty());
+        this(id, type, title, service, content, Optional.empty(), Optional.empty());
     }
 
     /**
@@ -57,9 +70,14 @@ public record KnowledgeDocument(
      */
     public String contentHash() {
         MessageDigest digest = sha256();
-        // Added only when present: the hash of every other document stays what it was before amendments existed.
-        Stream<String> fields = Stream.concat(Stream.of(id, type.name(), title, service, content), amends.stream());
-        for (String field : fields.toList()) {
+        // Added only when present: the hash of every other document stays what it was before these existed.
+        List<String> fields = Stream.of(
+                        Stream.of(id, type.name(), title, service, content),
+                        amends.stream(),
+                        effectiveFrom.stream().map(Instant::toString))
+                .flatMap(field -> field)
+                .toList();
+        for (String field : fields) {
             byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
             // The length keeps ("ab", "c") and ("a", "bc") apart.
             digest.update(

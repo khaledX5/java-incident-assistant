@@ -3,6 +3,7 @@ package io.github.khaledx5.incidentassistant.knowledge.application;
 import io.github.khaledx5.incidentassistant.knowledge.domain.FoundChunk;
 import io.github.khaledx5.incidentassistant.knowledge.domain.ReciprocalRankFusion;
 import io.github.khaledx5.incidentassistant.knowledge.domain.SearchQuery;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -44,13 +45,13 @@ public class KnowledgeSearch {
         float[] embedding = embed(query.text());
         return search(query, embedding).stream()
                 .findFirst()
-                .map(best -> chunks.documentOf(best, embedding, query.limit()))
+                .map(best -> chunks.documentOf(best, embedding, query.limit(), query.at()))
                 .orElse(List.of());
     }
 
     /** The chunk that fits best of all documents except this one and those linked to it by an amendment. */
-    public Optional<FoundChunk> searchElsewhere(String question, String documentId) {
-        return chunks.closestElsewhere(documentId, embed(question));
+    public Optional<FoundChunk> searchElsewhere(String question, String documentId, Instant at) {
+        return chunks.closestElsewhere(documentId, embed(question), at);
     }
 
     private float[] embed(String question) {
@@ -59,9 +60,9 @@ public class KnowledgeSearch {
 
     private List<FoundChunk> search(SearchQuery query, float[] embedding) {
         int candidates = Math.max(MIN_CANDIDATES, query.limit());
-        List<FoundChunk> byMeaning = chunks.byMeaning(embedding, query.service(), candidates);
+        List<FoundChunk> byMeaning = chunks.byMeaning(embedding, query.service(), candidates, query.at());
         List<FoundChunk> byWords = query.exactTokens()
-                .map(tokens -> chunks.byWords(tokens, embedding, query.service(), candidates))
+                .map(tokens -> chunks.byWords(tokens, embedding, query.service(), candidates, query.at()))
                 .orElse(List.of());
         return ReciprocalRankFusion.fuse(List.of(byMeaning, byWords)).stream()
                 .limit(query.limit())

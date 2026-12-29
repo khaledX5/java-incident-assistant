@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,20 @@ class KnowledgeDocumentTest {
                 .withMessageStartingWith("amends ");
     }
 
+    @Test
+    void onlyAnAmendmentHasADate() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new KnowledgeDocument(
+                        "a",
+                        DocumentType.RUNBOOK,
+                        "Title",
+                        "checkout",
+                        "text",
+                        Optional.empty(),
+                        Optional.of(Instant.EPOCH)))
+                .withMessageStartingWith("effectiveFrom ");
+    }
+
     /** Another hash would index every stored document again. */
     @Test
     void keepsTheHashThatDocumentsHadBeforeAmendmentsExisted() {
@@ -90,13 +105,27 @@ class KnowledgeDocumentTest {
                 new KnowledgeDocument("a", DocumentType.RUNBOOK, "Titl", "echeckout", "text"),
                 new KnowledgeDocument("a", DocumentType.RUNBOOK, "Title", "checkout", "text."),
                 amendment("a", "b"),
-                amendment("a", "c"));
+                amendment("a", "c"),
+                amendment("a", "c", "2026-06-01T00:00:00Z"),
+                amendment("a", "c", "2026-07-01T00:00:00Z"));
 
         assertThat(versions).extracting(KnowledgeDocument::contentHash).doesNotHaveDuplicates();
     }
 
     private static KnowledgeDocument amendment(String id, String amends) {
-        return new KnowledgeDocument(id, DocumentType.RUNBOOK, "Title", "checkout", "text", Optional.of(amends));
+        return new KnowledgeDocument(
+                id, DocumentType.RUNBOOK, "Title", "checkout", "text", Optional.of(amends), Optional.empty());
+    }
+
+    private static KnowledgeDocument amendment(String id, String amends, String effectiveFrom) {
+        return new KnowledgeDocument(
+                id,
+                DocumentType.RUNBOOK,
+                "Title",
+                "checkout",
+                "text",
+                Optional.of(amends),
+                Optional.of(Instant.parse(effectiveFrom)));
     }
 
     private static KnowledgeDocument document(String id, String service, String content) {

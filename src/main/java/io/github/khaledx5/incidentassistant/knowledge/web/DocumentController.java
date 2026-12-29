@@ -37,6 +37,10 @@ class DocumentController {
         if (id.equals(request.amends())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A document cannot amend itself.");
         }
+        if (request.effectiveFrom() != null && request.amends() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "effectiveFrom is only possible together with amends.");
+        }
         documents.publish(request.toDocument(id));
     }
 }

@@ -165,12 +165,20 @@ class PostgresKnowledgeStoreIT {
         assertThat(amended()).isNull();
 
         KnowledgeDocument amendment = new KnowledgeDocument(
-                "database-full", DocumentType.RUNBOOK, "Second", "checkout", "content", Optional.of("base"));
+                "database-full",
+                DocumentType.RUNBOOK,
+                "Second",
+                "checkout",
+                "content",
+                Optional.of("base"),
+                Optional.of(MORNING));
         store.replace(amendment, NOON, List.of());
         assertThat(amended()).isEqualTo("base");
+        assertThat(effectiveFrom()).isEqualTo(MORNING);
 
         store.replace(document("Third"), EVENING, List.of());
         assertThat(amended()).isNull();
+        assertThat(effectiveFrom()).isNull();
     }
 
     @Test
@@ -189,6 +197,17 @@ class PostgresKnowledgeStoreIT {
         return jdbc.sql("SELECT amends FROM knowledge_document")
                 .query((row, number) -> row.getString("amends"))
                 .list()
+                .getFirst();
+    }
+
+    private Instant effectiveFrom() {
+        return jdbc
+                .sql("SELECT effective_from FROM knowledge_document")
+                .query((row, number) -> row.getTimestamp("effective_from"))
+                .list()
+                .stream()
+                .map(time -> time == null ? null : time.toInstant())
+                .toList()
                 .getFirst();
     }
 

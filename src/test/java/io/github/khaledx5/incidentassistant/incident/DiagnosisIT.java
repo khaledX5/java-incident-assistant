@@ -19,6 +19,7 @@ import io.github.khaledx5.incidentassistant.knowledge.application.DocumentIndexe
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -80,7 +81,8 @@ class DiagnosisIT {
                         "Change of May",
                         "orders",
                         "# Fix\nValveJammed: Use oil.",
-                        Optional.of("valvejammed")),
+                        Optional.of("valvejammed"),
+                        Optional.empty()),
                 Alerts.NOON);
         chatModel.answerForAlert("ValveJammed", () -> "{\"enoughEvidence\": false}");
 
@@ -89,6 +91,38 @@ class DiagnosisIT {
         assertThat(chatModel.promptForAlert("ValveJammed").getUserMessage().getText())
                 .contains("Use oil.", "\"amendment\":true")
                 .doesNotContain("hammer");
+    }
+
+    @Test
+    void explainsAnAlertFromTheChangeThatWasValidWhenItBegan() {
+        givenRunbook("BeltTorn", "Glue it.");
+        givenChange("BeltTorn", "a-later", Alerts.NOON.plusSeconds(1), "Print one.");
+        givenChange("BeltTorn", "b-newest", Alerts.NOON, "Order one.");
+        givenChange("BeltTorn", "c-older", Alerts.NOON.minusSeconds(1), "Sew it.");
+        chatModel.answerForAlert("BeltTorn", () -> "{\"enoughEvidence\": false}");
+
+        conclusionFor("BeltTorn");
+
+        assertThat(chatModel.promptForAlert("BeltTorn").getContents())
+                .contains("Order one.")
+                .doesNotContain("Glue", "Sew", "Print");
+    }
+
+    @Test
+    void saysWhichChangesContradictEachOther() {
+        givenRunbook("LampBroken", "Tap it.");
+        givenChange("LampBroken", "lamp-a", Alerts.NOON, "Replace it.");
+        givenChange("LampBroken", "lamp-b", Alerts.NOON, "Leave it.");
+        chatModel.answerForAlert("LampBroken", () -> """
+                {"enoughEvidence": true,
+                 "cause": {"text": "It is old.", "sources": [1]},
+                 "nextSteps": [{"text": "Replace it.", "sources": [1]}]}
+                """);
+
+        assertThat(conclusionFor("LampBroken").diagnosis().conflicts())
+                .containsExactly(
+                        new Citation("lamp-a", "Title of lamp-a", "Fix"),
+                        new Citation("lamp-b", "Title of lamp-b", "Fix"));
     }
 
     @Test
@@ -156,6 +190,19 @@ class DiagnosisIT {
                         topic + " runbook",
                         "orders",
                         "# Fix\n" + topic + ": " + fix),
+                Alerts.NOON);
+    }
+
+    private void givenChange(String topic, String id, Instant effectiveFrom, String fix) {
+        documents.index(
+                new KnowledgeDocument(
+                        id,
+                        DocumentType.RUNBOOK,
+                        "Title of " + id,
+                        "orders",
+                        "# Fix\n" + topic + ": " + fix,
+                        Optional.of(topic.toLowerCase(Locale.ROOT)),
+                        Optional.of(effectiveFrom)),
                 Alerts.NOON);
     }
 

@@ -79,7 +79,7 @@ class AlertRetrievalEvaluationIT {
     }
 
     private List<FoundChunk> searchFor(Alert alert) {
-        return search.search(new SearchQuery(alert.text(), Optional.empty(), EVERYTHING));
+        return search.search(new SearchQuery(alert.text(), Optional.empty(), EVERYTHING, alert.startsAt()));
     }
 
     private Ranking rank(LabelledAlert alert) {

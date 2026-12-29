@@ -11,6 +11,7 @@ import io.github.khaledx5.incidentassistant.knowledge.application.DocumentNotQue
 import io.github.khaledx5.incidentassistant.knowledge.application.DocumentPublisher;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,6 +52,29 @@ class DocumentControllerTest {
         assertThat(put("database-full-2", amending("database-full"))).hasStatus(HttpStatus.ACCEPTED);
 
         verify(documents).publish(argThat(document -> document.amends().equals(Optional.of("database-full"))));
+    }
+
+    @Test
+    void queuesTheDateOfAnAmendment() {
+        String body = amending("database-full").replace("}", ", \"effectiveFrom\": \"2026-06-01T02:00:00+02:00\"}");
+
+        assertThat(put("database-full-2", body)).hasStatus(HttpStatus.ACCEPTED);
+
+        verify(documents)
+                .publish(argThat(document ->
+                        document.effectiveFrom().equals(Optional.of(Instant.parse("2026-06-01T00:00:00Z")))));
+    }
+
+    @Test
+    void rejectsADateWithoutAnAmendedDocument() {
+        String body = VALID_BODY.replace("}", ", \"effectiveFrom\": \"2026-06-01T00:00:00Z\"}");
+
+        assertThat(put("database-full", body))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyText()
+                .contains("only possible together with amends");
+        verifyNoInteractions(documents);
     }
 
     @ParameterizedTest

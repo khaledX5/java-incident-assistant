@@ -57,12 +57,15 @@ class IncidentPageIT {
 
     private static final Citation DIAGNOSIS = new Citation("gc", "Long garbage collection pauses", "Diagnosis");
     private static final Citation MITIGATION = new Citation("gc", "Long garbage collection pauses", "Mitigation");
+    private static final List<Citation> CONFLICTS = List.of(
+            new Citation("gc-a", "Change by Ann", "Mitigation"), new Citation("gc-b", "Change by Bob", "Mitigation"));
     private static final Diagnosis WITHOUT_SECOND = new Diagnosis(
             new Statement("A cache without a size limit fills the old generation.", List.of(DIAGNOSIS)),
             List.of(
                     new Statement("Look for `Pause Full` in the GC log.", List.of(DIAGNOSIS)),
                     new Statement("Limit the cache with `maximumSize`.", List.of(DIAGNOSIS, MITIGATION))),
-            null);
+            null,
+            List.of());
     private static final Conclusion EXPLAINED = Conclusion.diagnosed(WITHOUT_SECOND);
 
     private static Playwright playwright;
@@ -126,6 +129,7 @@ class IncidentPageIT {
             "Long garbage collection pauses, Diagnosis", "Long garbage collection pauses, Mitigation"
         });
         assertThat(page.locator(".also")).hasCount(0);
+        assertThat(page.locator(".conflict")).hasCount(0);
         assertThat(problems).isEmpty();
     }
 
@@ -139,6 +143,20 @@ class IncidentPageIT {
         assertThat(page.locator(".also strong")).hasText("The container runs out of memory");
         assertThat(page.locator(".also")).containsText("does not use it");
         assertThat(page.locator(".threads path")).hasCount(4);
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void warnsAboveTheStepsWhenChangesContradictEachOther() {
+        explained("JvmGcPauseLong", "Another runbook", CONFLICTS);
+
+        open();
+
+        assertThat(page.locator(".conflict h2")).hasText("More than one change of the same section");
+        assertThat(page.locator(".conflict li"))
+                .hasText(new String[] {"Change by Ann, Mitigation", "Change by Bob, Mitigation"});
+        assertThat(page.locator(".conflict").boundingBox().y)
+                .isLessThan(page.locator(".claim").first().boundingBox().y);
         assertThat(problems).isEmpty();
     }
 
@@ -206,13 +224,15 @@ class IncidentPageIT {
                 Conclusion.diagnosed(new Diagnosis(
                         new Statement(markup, List.of(new Citation("x", markup, markup))),
                         List.of(),
-                        new Reference("y", markup))));
+                        new Reference("y", markup),
+                        List.of(new Citation("z", markup, "Fix")))));
 
         open();
 
         assertThat(page.locator("h1")).hasText(markup);
         assertThat(page.locator(".claim p")).hasText(markup);
         assertThat(page.locator(".also strong")).hasText(markup);
+        assertThat(page.locator(".conflict li")).hasText(markup + ", Fix");
         assertThat(page.locator("img")).hasCount(0);
         assertThat(problems).isEmpty();
     }
@@ -290,13 +310,14 @@ class IncidentPageIT {
     @ValueSource(ints = {320, 375, 768, 1024, 1440, 2560})
     void fitsTheScreen(int width) {
         String name = "AVeryLongAlertNameWithoutAnySpaceThatNobodyCanBreakIntoTwoLinesNicely";
-        explained(name, name);
+        explained(name, name, List.of(new Citation(name, name, name)));
         page.setViewportSize(width, 800);
 
         open();
 
         assertThat(page.locator(".claim")).hasCount(3);
         assertThat(page.locator(".also")).isVisible();
+        assertThat(page.locator(".conflict")).isVisible();
         assertThat(page.evaluate("document.documentElement.scrollWidth")).isEqualTo(width);
         assertThat(page.locator("nav").boundingBox().y).isZero();
         // Wide screens draw the sources next to the claims, narrow ones list them below each claim.
@@ -318,7 +339,7 @@ class IncidentPageIT {
     @ParameterizedTest
     @EnumSource(names = {"LIGHT", "DARK"})
     void hasNoAccessibilityViolations(ColorScheme colours) {
-        explained("JvmGcPauseLong", "The container runs out of memory");
+        explained("JvmGcPauseLong", "The container runs out of memory", CONFLICTS);
         refused("NodeClockSkew");
         incidents.open(alert("RedisEvictedKeys"));
         page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(colours));
@@ -362,8 +383,12 @@ class IncidentPageIT {
     }
 
     private void explained(String name, String alsoCheck) {
-        Diagnosis diagnosis =
-                new Diagnosis(WITHOUT_SECOND.cause(), WITHOUT_SECOND.nextSteps(), new Reference("another", alsoCheck));
+        explained(name, alsoCheck, List.of());
+    }
+
+    private void explained(String name, String alsoCheck, List<Citation> conflicts) {
+        Diagnosis diagnosis = new Diagnosis(
+                WITHOUT_SECOND.cause(), WITHOUT_SECOND.nextSteps(), new Reference("another", alsoCheck), conflicts);
         incidents.conclude(incidents.open(alert(name)).id(), Conclusion.diagnosed(diagnosis));
     }
 

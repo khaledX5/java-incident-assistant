@@ -9,6 +9,7 @@ import java.util.Optional;
  * The message on {@link KnowledgeTopics#DOCUMENTS}. Kept apart from the domain so each can change alone.
  *
  * @param amends null when the document amends no other
+ * @param effectiveFrom null when the document amends no other or has no date
  * @param submittedAt when the document was accepted. Part of the message and not only its Kafka timestamp,
  *     because that one is new when a message is sent again from the dead-letter topic. Null in messages from
  *     before the field existed.
@@ -20,6 +21,7 @@ record DocumentSubmitted(
         String service,
         String content,
         String amends,
+        Instant effectiveFrom,
         Instant submittedAt) {
 
     static DocumentSubmitted from(KnowledgeDocument document, Instant submittedAt) {
@@ -30,11 +32,13 @@ record DocumentSubmitted(
                 document.service(),
                 document.content(),
                 document.amends().orElse(null),
+                document.effectiveFrom().orElse(null),
                 submittedAt);
     }
 
     /** @throws IllegalArgumentException when another producer sent something that is not a valid document */
     KnowledgeDocument toDocument() {
-        return new KnowledgeDocument(id, type, title, service, content, Optional.ofNullable(amends));
+        return new KnowledgeDocument(
+                id, type, title, service, content, Optional.ofNullable(amends), Optional.ofNullable(effectiveFrom));
     }
 }

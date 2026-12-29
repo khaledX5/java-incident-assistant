@@ -25,8 +25,8 @@ class ChatDiagnosisModelTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Alert ALERT = Alerts.firing("f1");
     private static final List<Evidence> EVIDENCE = List.of(
-            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", false, 0.8),
-            new Evidence("kafka-lag", "Kafka lag", "Fix", "Set {max.poll.records} to \"100\".", false, 0.7));
+            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", false, false, 0.8),
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Set {max.poll.records} to \"100\".", false, false, 0.7));
 
     private final FakeChatModel chat = new FakeChatModel();
     private final ChatDiagnosisModel model = new ChatDiagnosisModel(ChatClient.builder(chat), JSON);
@@ -71,7 +71,8 @@ class ChatDiagnosisModelTest {
         modelAnswers("{\"enoughEvidence\": false}");
 
         model.explain(
-                ALERT, List.of(EVIDENCE.getFirst(), new Evidence("kafka-lag-2", "Change", "Fix", "Wait.", true, 0.6)));
+                ALERT,
+                List.of(EVIDENCE.getFirst(), new Evidence("kafka-lag-2", "Change", "Fix", "Wait.", true, false, 0.6)));
 
         assertThat(question().at("/sources/0").has("amendment")).isFalse();
         assertThat(question().at("/sources/1/amendment").asBoolean()).isTrue();
@@ -84,7 +85,7 @@ class ChatDiagnosisModelTest {
 
         model.explain(ALERT, EVIDENCE);
         String withoutAmendment = instructions();
-        model.explain(ALERT, List.of(new Evidence("kafka-lag-2", "Change", "Fix", "Wait.", true, 0.6)));
+        model.explain(ALERT, List.of(new Evidence("kafka-lag-2", "Change", "Fix", "Wait.", true, false, 0.6)));
 
         assertThat(withoutAmendment).doesNotContain("amendment");
         assertThat(instructions()).startsWith(withoutAmendment).contains("\"amendment\": true");
