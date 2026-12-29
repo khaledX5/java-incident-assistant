@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Takes in runbooks and postmortems. */
 @RestController
@@ -33,6 +34,9 @@ class DocumentController {
                     @Pattern(regexp = KnowledgeDocument.SLUG, message = SubmitDocumentRequest.SLUG_MESSAGE)
                     String id,
             @Valid @RequestBody SubmitDocumentRequest request) {
+        if (id.equals(request.amends())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A document cannot amend itself.");
+        }
         documents.publish(request.toDocument(id));
     }
 }

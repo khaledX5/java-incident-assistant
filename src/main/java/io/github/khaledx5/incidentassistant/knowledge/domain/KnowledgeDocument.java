@@ -5,8 +5,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * A runbook or postmortem written in markdown.
@@ -17,8 +18,11 @@ import java.util.regex.Pattern;
  * @param title human-readable title, shown when the document is cited
  * @param service the service the document is about
  * @param content markdown body
+ * @param amends id of the document that this one changes, if there is one. Whoever is shown one of them is
+ *     shown the other as well. An amendment names the original document and not another amendment.
  */
-public record KnowledgeDocument(String id, DocumentType type, String title, String service, String content) {
+public record KnowledgeDocument(
+        String id, DocumentType type, String title, String service, String content, Optional<String> amends) {
 
     /** Lowercase words joined by single hyphens. */
     public static final String SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*+";
@@ -36,6 +40,15 @@ public record KnowledgeDocument(String id, DocumentType type, String title, Stri
         requireText(title, "title");
         requireSlug(service, "service");
         requireText(content, "content");
+        amends.ifPresent(base -> requireSlug(base, "amends"));
+        if (amends.filter(id::equals).isPresent()) {
+            throw new IllegalArgumentException("amends must be the id of another document");
+        }
+    }
+
+    /** A document that amends no other. */
+    public KnowledgeDocument(String id, DocumentType type, String title, String service, String content) {
+        this(id, type, title, service, content, Optional.empty());
     }
 
     /**
@@ -44,7 +57,9 @@ public record KnowledgeDocument(String id, DocumentType type, String title, Stri
      */
     public String contentHash() {
         MessageDigest digest = sha256();
-        for (String field : List.of(id, type.name(), title, service, content)) {
+        // Added only when present: the hash of every other document stays what it was before amendments existed.
+        Stream<String> fields = Stream.concat(Stream.of(id, type.name(), title, service, content), amends.stream());
+        for (String field : fields.toList()) {
             byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
             // The length keeps ("ab", "c") and ("a", "bc") apart.
             digest.update(

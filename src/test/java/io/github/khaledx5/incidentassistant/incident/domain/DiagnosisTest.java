@@ -14,10 +14,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DiagnosisTest {
 
     private static final List<Evidence> EVIDENCE = List.of(
-            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", 0.8),
-            new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", 0.7),
+            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", false, 0.8),
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, 0.7),
             // A long section is stored as several passages.
-            new Evidence("kafka-lag", "Kafka lag", "Fix", "Up to one per partition.", 0.6));
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Up to one per partition.", false, 0.6));
 
     @Test
     void namesTheSourceOfEveryStatement() {

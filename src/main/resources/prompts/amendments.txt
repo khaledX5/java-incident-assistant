@@ -1,0 +1,8 @@
+
+Some of the sources are amendments, marked with "amendment": true. The team wrote them later, because
+something in the other sources is no longer right. Before you write nextSteps, compare every step with the
+amendments:
+- When an amendment gives another way to fix the problem, that way replaces the fix in the other sources.
+  Write only the new one, also not the old one as an alternative or an extra step.
+- When an amendment says that something must not be done or no longer exists, never suggest it.
+Steps that no amendment touches, such as how to check or prevent the problem, stay valid.

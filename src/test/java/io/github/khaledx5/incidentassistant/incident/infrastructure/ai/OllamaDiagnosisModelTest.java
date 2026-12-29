@@ -68,7 +68,7 @@ class OllamaDiagnosisModelTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<Evidence> EVIDENCE =
-            List.of(new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", 0.8));
+            List.of(new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, 0.8));
 
     private static final int INPUT_TOKENS = 900;
     private static final int OUTPUT_TOKENS = 120;

@@ -47,6 +47,11 @@ final class EvaluationData {
         return List.of(JSON.readValue(read("split-alerts.json"), SplitAlert[].class));
     }
 
+    /** Not part of {@link #documents()}, so that the other results do not depend on them. */
+    static List<Amendment> amendments() {
+        return List.of(JSON.readValue(read("amendments.json"), Amendment[].class));
+    }
+
     private static String read(String name) {
         try (InputStream file = EvaluationData.class.getResourceAsStream("/evaluation/" + name)) {
             if (file == null) {

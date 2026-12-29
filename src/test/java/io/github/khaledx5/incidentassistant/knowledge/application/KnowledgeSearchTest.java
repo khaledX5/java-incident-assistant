@@ -79,6 +79,6 @@ class KnowledgeSearchTest {
     }
 
     private static FoundChunk chunk(long id) {
-        return new FoundChunk(id, "database-full", "Database is full", "Fix", "text " + id, 0.5, 0.5);
+        return new FoundChunk(id, "database-full", "Database is full", "Fix", "text " + id, false, 0.5, 0.5);
     }
 }

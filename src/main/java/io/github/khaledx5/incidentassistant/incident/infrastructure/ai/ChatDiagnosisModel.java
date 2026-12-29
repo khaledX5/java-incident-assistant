@@ -30,17 +30,20 @@ class ChatDiagnosisModel implements DiagnosisModel {
     private final ChatClient chat;
     private final JsonMapper json;
     private final SystemMessage instructions;
+    private final SystemMessage instructionsWithAmendments;
 
     ChatDiagnosisModel(ChatClient.Builder chat, JsonMapper json) {
         this.chat = chat.build();
         this.json = json;
-        this.instructions = new SystemMessage(read("prompts/diagnosis.txt"));
+        String always = read("prompts/diagnosis.txt");
+        this.instructions = new SystemMessage(always);
+        this.instructionsWithAmendments = new SystemMessage(always + read("prompts/amendments.txt"));
     }
 
     @Override
     public ModelAnswer explain(Alert alert, List<Evidence> evidence) {
         UserMessage question = new UserMessage(json.writeValueAsString(DiagnosisQuestion.of(alert, evidence)));
-        DiagnosisReply reply = ask(question);
+        DiagnosisReply reply = ask(instructionsFor(evidence), question);
         if (reply == null) {
             throw new UnusableAnswerException("The model returned nothing", null);
         }
@@ -52,14 +55,22 @@ class ChatDiagnosisModel implements DiagnosisModel {
     }
 
     /**
+     * Amendments are explained only when there is one. In the answer evaluation the model explained an alert
+     * that it had refused before, once it read about amendments that were not there.
+     */
+    private SystemMessage instructionsFor(List<Evidence> evidence) {
+        return evidence.stream().anyMatch(Evidence::amendment) ? instructionsWithAmendments : instructions;
+    }
+
+    /**
      * Only unreadable JSON is the model's fault. Everything else, such as a wrong address in the
      * configuration, has to stay a failure, or it would be stored as the final result of the incident.
      */
-    private DiagnosisReply ask(UserMessage question) {
+    private DiagnosisReply ask(SystemMessage rules, UserMessage question) {
         try {
             // Ready-made messages, because the client would treat plain text as a template with {variables}.
             return chat.prompt()
-                    .messages(instructions, question)
+                    .messages(rules, question)
                     .call()
                     .entity(DiagnosisReply.class, options -> options.useProviderStructuredOutput());
         } catch (JacksonException ex) {

@@ -35,8 +35,9 @@ public class KnowledgeSearch {
     }
 
     /**
-     * The document with the chunk that fits best, in reading order. A question often resembles only the
-     * part of a runbook that describes the problem, and not the part that says what to do about it.
+     * The document with the chunk that fits best and what amends it, see {@link ChunkSearch#documentOf}. A
+     * question often resembles only the part of a runbook that describes the problem, and not the part that
+     * says what to do about it.
      */
     public List<FoundChunk> searchDocument(SearchQuery query) {
         float[] embedding = embed(query);

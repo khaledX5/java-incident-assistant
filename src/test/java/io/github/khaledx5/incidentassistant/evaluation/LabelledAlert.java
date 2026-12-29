@@ -18,6 +18,10 @@ record LabelledAlert(
         return expected != null;
     }
 
+    LabelledAlert withFix(String newFix) {
+        return new LabelledAlert(name, service, summary, description, expected, cause, newFix);
+    }
+
     Alert toAlert() {
         return new Alert(name, name, service, "critical", summary, description, Instant.EPOCH);
     }

@@ -8,10 +8,10 @@ import java.util.List;
 public interface EvidenceSearch {
 
     /**
-     * The document that fits the alert best, as passages in reading order. It may still have little to do
-     * with the alert.
+     * The document that fits the alert best, as passages in reading order, followed by its amendments. It may
+     * still have little to do with the alert.
      *
-     * <p>Only one document: in the answer evaluation the model mixed passages of several into one story,
+     * <p>No other document: in the answer evaluation the model mixed passages of several into one story,
      * also when none of them was about the alert.
      */
     List<Evidence> findFor(Alert alert);

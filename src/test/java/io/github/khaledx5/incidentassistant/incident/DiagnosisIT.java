@@ -19,6 +19,7 @@ import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -66,6 +67,27 @@ class DiagnosisIT {
         assertThat(conclusion.diagnosis().cause().text()).isEqualTo("The worker hangs.");
         assertThat(conclusion.diagnosis().nextSteps().getFirst().citations())
                 .containsExactly(new Citation("queuestuck", "QueueStuck runbook", "Fix"));
+    }
+
+    @Test
+    void showsTheModelTheAmendmentInsteadOfWhatItReplaces() {
+        givenRunbook("ValveJammed", "Hit it with a hammer.");
+        documents.index(
+                new KnowledgeDocument(
+                        "valvejammed-change",
+                        DocumentType.RUNBOOK,
+                        "Change of May",
+                        "orders",
+                        "# Fix\nValveJammed: Use oil.",
+                        Optional.of("valvejammed")),
+                Alerts.NOON);
+        chatModel.answerForAlert("ValveJammed", () -> "{\"enoughEvidence\": false}");
+
+        conclusionFor("ValveJammed");
+
+        assertThat(chatModel.promptForAlert("ValveJammed").getUserMessage().getText())
+                .contains("Use oil.", "\"amendment\":true")
+                .doesNotContain("hammer");
     }
 
     @Test

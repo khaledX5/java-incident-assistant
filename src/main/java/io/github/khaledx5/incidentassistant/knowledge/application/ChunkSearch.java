@@ -19,8 +19,13 @@ public interface ChunkSearch {
     List<FoundChunk> byWords(String text, float[] embedding, Optional<String> service, int limit);
 
     /**
-     * The document a chunk comes from, in reading order. When it has more chunks than the limit, the chunk
-     * itself is kept and then those closest in meaning. The score is the similarity.
+     * The document a chunk comes from, together with its amendments or the document it amends. The original
+     * comes first, every document is in reading order. A section of the original that an amendment writes
+     * anew is left out with everything below it, also when it holds the chunk itself. The
+     * new section counts as at least as similar as what it replaces.
+     *
+     * <p>When there are more chunks than the limit, the chunk itself is kept, then the closest one of each
+     * document, then the new sections, then the others by meaning. The score is the similarity.
      */
     List<FoundChunk> documentOf(FoundChunk chunk, float[] embedding, int limit);
 }

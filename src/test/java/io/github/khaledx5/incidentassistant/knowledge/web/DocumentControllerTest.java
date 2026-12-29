@@ -2,6 +2,7 @@ package io.github.khaledx5.incidentassistant.knowledge.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -10,9 +11,11 @@ import io.github.khaledx5.incidentassistant.knowledge.application.DocumentNotQue
 import io.github.khaledx5.incidentassistant.knowledge.application.DocumentPublisher;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
 import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -41,6 +44,35 @@ class DocumentControllerTest {
         verify(documents)
                 .publish(new KnowledgeDocument(
                         "database-full", DocumentType.RUNBOOK, "Database is full", "checkout", "# Fix"));
+    }
+
+    @Test
+    void queuesAnAmendment() {
+        assertThat(put("database-full-2", amending("database-full"))).hasStatus(HttpStatus.ACCEPTED);
+
+        verify(documents).publish(argThat(document -> document.amends().equals(Optional.of("database-full"))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Not_A_Slug", ""})
+    void rejectsAnInvalidIdOfTheAmendedDocument(String amends) {
+        assertThat(put("database-full", amending(amends)))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("amends");
+        verifyNoInteractions(documents);
+    }
+
+    @Test
+    void rejectsADocumentThatAmendsItself() {
+        assertThat(put("database-full", amending("database-full")))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyText()
+                .contains("cannot amend itself");
+        verifyNoInteractions(documents);
     }
 
     @Test
@@ -93,6 +125,10 @@ class DocumentControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(result).bodyText().doesNotContain("secret detail");
+    }
+
+    private static String amending(String id) {
+        return VALID_BODY.replace("}", ", \"amends\": \"" + id + "\"}");
     }
 
     private MvcTestResult put(String id, String body) {

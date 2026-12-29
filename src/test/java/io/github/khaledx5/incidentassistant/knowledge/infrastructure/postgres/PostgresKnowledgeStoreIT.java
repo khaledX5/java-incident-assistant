@@ -12,6 +12,7 @@ import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -159,6 +160,20 @@ class PostgresKnowledgeStoreIT {
     }
 
     @Test
+    void changesWhichDocumentIsAmended() {
+        store.replace(document("First"), MORNING, List.of());
+        assertThat(amended()).isNull();
+
+        KnowledgeDocument amendment = new KnowledgeDocument(
+                "database-full", DocumentType.RUNBOOK, "Second", "checkout", "content", Optional.of("base"));
+        store.replace(amendment, NOON, List.of());
+        assertThat(amended()).isEqualTo("base");
+
+        store.replace(document("Third"), EVENING, List.of());
+        assertThat(amended()).isNull();
+    }
+
+    @Test
     void keepsTheEarlierVersionWhenTheNewOneCannotBeStored() {
         store.replace(document("First"), MORNING, List.of(chunk(0, "one", 0)));
 
@@ -168,6 +183,13 @@ class PostgresKnowledgeStoreIT {
 
         assertThat(titles()).containsExactly("First");
         assertThat(chunkTexts()).containsExactly("Fix: one");
+    }
+
+    private String amended() {
+        return jdbc.sql("SELECT amends FROM knowledge_document")
+                .query((row, number) -> row.getString("amends"))
+                .list()
+                .getFirst();
     }
 
     private List<String> titles() {

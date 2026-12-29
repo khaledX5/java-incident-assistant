@@ -25,8 +25,8 @@ class ChatDiagnosisModelTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Alert ALERT = Alerts.firing("f1");
     private static final List<Evidence> EVIDENCE = List.of(
-            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", 0.8),
-            new Evidence("kafka-lag", "Kafka lag", "Fix", "Set {max.poll.records} to \"100\".", 0.7));
+            new Evidence("kafka-lag", "Kafka lag", "Symptoms", "Lag grows.", false, 0.8),
+            new Evidence("kafka-lag", "Kafka lag", "Fix", "Set {max.poll.records} to \"100\".", false, 0.7));
 
     private final FakeChatModel chat = new FakeChatModel();
     private final ChatDiagnosisModel model = new ChatDiagnosisModel(ChatClient.builder(chat), JSON);
@@ -64,6 +64,30 @@ class ChatDiagnosisModelTest {
         assertThat(question.at("/sources/0/number").asInt()).isEqualTo(1);
         assertThat(question.at("/sources/1/number").asInt()).isEqualTo(2);
         assertThat(question.at("/sources/1/text").asString()).isEqualTo("Set {max.poll.records} to \"100\".");
+    }
+
+    @Test
+    void marksOnlyThePassagesOfAnAmendment() {
+        modelAnswers("{\"enoughEvidence\": false}");
+
+        model.explain(
+                ALERT, List.of(EVIDENCE.getFirst(), new Evidence("kafka-lag-2", "Change", "Fix", "Wait.", true, 0.6)));
+
+        assertThat(question().at("/sources/0").has("amendment")).isFalse();
+        assertThat(question().at("/sources/1/amendment").asBoolean()).isTrue();
+    }
+
+    /** In the answer evaluation the model refused less when it read about amendments that were not there. */
+    @Test
+    void explainsAmendmentsOnlyWhenThereIsOne() {
+        modelAnswers("{\"enoughEvidence\": false}");
+
+        model.explain(ALERT, EVIDENCE);
+        String withoutAmendment = instructions();
+        model.explain(ALERT, List.of(new Evidence("kafka-lag-2", "Change", "Fix", "Wait.", true, 0.6)));
+
+        assertThat(withoutAmendment).doesNotContain("amendment");
+        assertThat(instructions()).startsWith(withoutAmendment).contains("\"amendment\": true");
     }
 
     @ParameterizedTest
@@ -106,6 +130,10 @@ class ChatDiagnosisModelTest {
 
     private void modelAnswers(String answer) {
         chat.answerForAlert("LagHigh", () -> answer);
+    }
+
+    private String instructions() {
+        return chat.promptForAlert("LagHigh").getSystemMessage().getText();
     }
 
     /** The fake model has no schema option, so the client adds the format as text after the question. */

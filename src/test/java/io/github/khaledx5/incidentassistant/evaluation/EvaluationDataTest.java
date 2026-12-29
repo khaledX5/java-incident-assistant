@@ -67,6 +67,22 @@ class EvaluationDataTest {
         });
     }
 
+    @Test
+    void tellsTheNewFixFromTheOneItReplaces() {
+        Map<String, String> documents = EvaluationData.documents().stream()
+                .collect(Collectors.toMap(KnowledgeDocument::id, KnowledgeDocument::content));
+
+        assertThat(EvaluationData.amendments()).isNotEmpty().allSatisfy(amendment -> {
+            LabelledAlert alert = amendment.findAlert(EvaluationData.alerts());
+            assertThat(alert.expected()).isEqualTo(amendment.amends());
+            assertThat(alert.fixes(amendment.content())).isTrue();
+            assertThat(alert.fixes(documents.get(amendment.amends()))).isFalse();
+            assertThat(amendment.repeatsOldFix(documents.get(amendment.amends())))
+                    .isTrue();
+            assertThat(amendment.repeatsOldFix(amendment.content())).isFalse();
+        });
+    }
+
     private static Stream<String> sectionsOf(KnowledgeDocument document, MarkdownChunker chunker) {
         return chunker.chunk(document.content()).stream().map(chunk -> document.id() + "#" + chunk.section());
     }

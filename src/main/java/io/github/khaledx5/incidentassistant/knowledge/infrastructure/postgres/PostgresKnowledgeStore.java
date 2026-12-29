@@ -27,13 +27,14 @@ class PostgresKnowledgeStore implements KnowledgeStore {
      * see an old version and the slower one overwrite the newer text.
      */
     private static final String UPSERT_DOCUMENT = """
-            INSERT INTO knowledge_document (id, type, title, service, content_hash, submitted_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO knowledge_document (id, type, title, service, content_hash, amends, submitted_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (id) DO UPDATE
             SET type = excluded.type,
                 title = excluded.title,
                 service = excluded.service,
                 content_hash = excluded.content_hash,
+                amends = excluded.amends,
                 submitted_at = excluded.submitted_at,
                 indexed_at = now()
             WHERE knowledge_document.submitted_at <= excluded.submitted_at
@@ -65,6 +66,7 @@ class PostgresKnowledgeStore implements KnowledgeStore {
                 document.title(),
                 document.service(),
                 document.contentHash(),
+                document.amends().orElse(null),
                 Timestamp.from(submittedAt));
         if (stored == 0) {
             return false;

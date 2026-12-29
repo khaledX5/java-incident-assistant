@@ -114,6 +114,6 @@ class DiagnosticianTest {
     }
 
     private static Evidence evidence(double similarity) {
-        return new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", similarity);
+        return new Evidence("kafka-lag", "Kafka lag", "Fix", "Add consumers.", false, similarity);
     }
 }

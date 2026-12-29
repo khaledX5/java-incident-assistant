@@ -5,9 +5,11 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.khaledx5.incidentassistant.IntegrationTest;
 import io.github.khaledx5.incidentassistant.knowledge.domain.DocumentType;
+import io.github.khaledx5.incidentassistant.knowledge.domain.KnowledgeDocument;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -68,13 +70,36 @@ class DocumentSubmittedListenerIT {
         awaitChunks("listener-undated", "Roll back.");
     }
 
+    @Test
+    void remembersWhichDocumentAnAmendmentChanges() {
+        KnowledgeDocument amendment = new KnowledgeDocument(
+                "listener-amendment",
+                DocumentType.RUNBOOK,
+                "Title",
+                "checkout",
+                "Roll back.",
+                Optional.of("listener-base"));
+        kafka.send(
+                        KnowledgeTopics.DOCUMENTS,
+                        PARTITION,
+                        amendment.id(),
+                        DocumentSubmitted.from(amendment, Instant.now()))
+                .join();
+        awaitChunks("listener-amendment", "Roll back.");
+
+        assertThat(jdbc.sql("SELECT amends FROM knowledge_document WHERE id = 'listener-amendment'")
+                        .query(String.class)
+                        .single())
+                .isEqualTo("listener-base");
+    }
+
     private void send(String id, String content) {
         send(id, content, Instant.now());
     }
 
     private void send(String id, String content, Instant submittedAt) {
         DocumentSubmitted message =
-                new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content, submittedAt);
+                new DocumentSubmitted(id, DocumentType.RUNBOOK, "Title", "checkout", content, null, submittedAt);
         kafka.send(KnowledgeTopics.DOCUMENTS, PARTITION, id, message).join();
     }
 

@@ -34,6 +34,12 @@ class KnowledgeEvidenceSearch implements EvidenceSearch {
     }
 
     private static Evidence evidence(FoundChunk chunk) {
-        return new Evidence(chunk.documentId(), chunk.title(), chunk.section(), chunk.text(), chunk.similarity());
+        return new Evidence(
+                chunk.documentId(),
+                chunk.title(),
+                chunk.section(),
+                chunk.text(),
+                chunk.amendment(),
+                chunk.similarity());
     }
 }

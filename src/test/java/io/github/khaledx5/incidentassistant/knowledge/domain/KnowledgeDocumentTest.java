@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
@@ -58,6 +59,21 @@ class KnowledgeDocumentTest {
                 .withMessageStartingWith("type ");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "Not A Slug", "checkout"})
+    void rejectsAnInvalidOrItsOwnIdAsTheAmendedDocument(String amends) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> amendment("checkout", amends))
+                .withMessageStartingWith("amends ");
+    }
+
+    /** Another hash would index every stored document again. */
+    @Test
+    void keepsTheHashThatDocumentsHadBeforeAmendmentsExisted() {
+        assertThat(document("a", "checkout", "text").contentHash())
+                .isEqualTo("fb0ad8e1f8c2b5f6a9ee271c5868923da4cf21be414b5630f596e93e76837239");
+    }
+
     @Test
     void hashesEqualVersionsEqually() {
         assertThat(document("a", "checkout", "text").contentHash())
@@ -72,9 +88,15 @@ class KnowledgeDocumentTest {
                 new KnowledgeDocument("b", DocumentType.RUNBOOK, "Title", "checkout", "text"),
                 new KnowledgeDocument("a", DocumentType.POSTMORTEM, "Title", "checkout", "text"),
                 new KnowledgeDocument("a", DocumentType.RUNBOOK, "Titl", "echeckout", "text"),
-                new KnowledgeDocument("a", DocumentType.RUNBOOK, "Title", "checkout", "text."));
+                new KnowledgeDocument("a", DocumentType.RUNBOOK, "Title", "checkout", "text."),
+                amendment("a", "b"),
+                amendment("a", "c"));
 
         assertThat(versions).extracting(KnowledgeDocument::contentHash).doesNotHaveDuplicates();
+    }
+
+    private static KnowledgeDocument amendment(String id, String amends) {
+        return new KnowledgeDocument(id, DocumentType.RUNBOOK, "Title", "checkout", "text", Optional.of(amends));
     }
 
     private static KnowledgeDocument document(String id, String service, String content) {

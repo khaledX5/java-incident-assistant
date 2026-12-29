@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -70,7 +71,13 @@ class AnswerEvaluation {
                         new SplitResult(alert, shownFor(alert.toAlert()), diagnostician.diagnose(alert.toAlert())))
                 .toList();
 
-        Files.writeString(REPORT, report(covered, uncovered, nearMisses, split));
+        // Last, because the amendments change what the alerts above are expected to be answered with.
+        EvaluationData.amendments().forEach(amendment -> indexer.index(amendment.toDocument(), Instant.EPOCH));
+        List<AmendedResult> amended = EvaluationData.amendments().stream()
+                .map(amendment -> new AmendedResult(amendment, diagnose(amendment.findAlert(EvaluationData.alerts()))))
+                .toList();
+
+        Files.writeString(REPORT, report(covered, uncovered, nearMisses, split, amended));
 
         assertThat(uncovered).as("alerts no document covers").allMatch(Result::isRefused);
     }
@@ -94,7 +101,11 @@ class AnswerEvaluation {
     }
 
     private String report(
-            List<Result> covered, List<Result> uncovered, List<Result> nearMisses, List<SplitResult> split) {
+            List<Result> covered,
+            List<Result> uncovered,
+            List<Result> nearMisses,
+            List<SplitResult> split,
+            List<AmendedResult> amended) {
         String scores = Stream.of(
                         score("Covered: diagnosed", covered, Result::isDiagnosed),
                         score("Covered: cause cites the right document", covered, Result::citesTheRightDocument),
@@ -104,13 +115,17 @@ class AnswerEvaluation {
                         score("Not covered: refused", uncovered, Result::isRefused),
                         score("Near miss: refused", nearMisses, Result::isRefused),
                         score("Two problems: both solved", split, result -> result.fixed() == 2),
-                        score("Two problems: at least one solved", split, result -> result.fixed() > 0))
+                        score("Two problems: at least one solved", split, result -> result.fixed() > 0),
+                        score("Amended document: new fix", amended, AmendedResult::hasTheNewFix),
+                        score("Amended document: new fix without the old one", amended, AmendedResult::isRight))
                 .collect(Collectors.joining("\n"));
-        String answers = Stream.concat(
+        String answers = Stream.of(
                         Stream.of(covered, uncovered, nearMisses)
                                 .flatMap(List::stream)
                                 .map(Result::describe),
-                        split.stream().map(SplitResult::describe))
+                        split.stream().map(SplitResult::describe),
+                        amended.stream().map(AmendedResult::describe))
+                .flatMap(descriptions -> descriptions)
                 .collect(Collectors.joining("\n"));
         return """
                 ## Answer evaluation of %s
@@ -158,6 +173,23 @@ class AnswerEvaluation {
             return conclusion.diagnosis() == null
                     ? heading
                     : heading + AnswerEvaluation.describe(conclusion.diagnosis());
+        }
+    }
+
+    private record AmendedResult(Amendment amendment, Result result) {
+
+        boolean hasTheNewFix() {
+            return result.hasTheRightFix();
+        }
+
+        boolean isRight() {
+            return hasTheNewFix()
+                    && result.conclusion().diagnosis().nextSteps().stream()
+                            .noneMatch(step -> amendment.repeatsOldFix(step.text()));
+        }
+
+        String describe() {
+            return "Amended%s. %s".formatted(isRight() ? "" : " (wrong)", result.describe());
         }
     }
 

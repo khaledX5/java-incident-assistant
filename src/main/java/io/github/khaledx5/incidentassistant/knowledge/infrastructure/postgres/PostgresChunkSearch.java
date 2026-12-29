@@ -20,6 +20,7 @@ class PostgresChunkSearch implements ChunkSearch {
 
     private static final String BY_MEANING = """
             SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   d.amends IS NOT NULL AS amendment,
                    1 - (c.embedding <=> :embedding::vector) AS similarity,
                    1 - (c.embedding <=> :embedding::vector) AS score
             FROM knowledge_chunk c
@@ -35,6 +36,7 @@ class PostgresChunkSearch implements ChunkSearch {
                 SELECT replace(plainto_tsquery('english', :text)::text, ' & ', ' | ')::tsquery AS words
             )
             SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
+                   d.amends IS NOT NULL AS amendment,
                    1 - (c.embedding <=> :embedding::vector) AS similarity,
                    ts_rank(c.words, query.words) AS score
             FROM query
@@ -45,20 +47,56 @@ class PostgresChunkSearch implements ChunkSearch {
             LIMIT :limit
             """;
 
+    /**
+     * What is kept when there are too many chunks: of each document the closest one, because an amendment that
+     * is left out without a trace would make the text it corrects look valid. Then the new sections, because
+     * what they replace is already gone.
+     *
+     * <p>Two sections are the same when all their headings are, see {@code Chunk.section()}. A heading above
+     * everything in the original is its title: text below it is an introduction and does not replace the rest.
+     */
     private static final String DOCUMENT_OF = """
-            WITH closest AS (
-                SELECT id, document_id, position, section, content,
-                       1 - (embedding <=> :embedding::vector) AS similarity
-                FROM knowledge_chunk
-                WHERE document_id = :documentId
-                ORDER BY id = :chunkId DESC, embedding <=> :embedding::vector, id
+            WITH family AS (
+                SELECT d.id, d.title, d.amends IS NOT NULL AS amendment
+                FROM knowledge_document found
+                JOIN knowledge_document d ON coalesce(found.amends, found.id) IN (d.id, d.amends)
+                WHERE found.id = :documentId
+            ), passage AS (
+                SELECT c.id, c.document_id, f.title, c.section, c.content AS text, f.amendment, c.position,
+                       lower(c.section) || ' > ' AS path,
+                       1 - (c.embedding <=> :embedding::vector) AS similarity
+                FROM knowledge_chunk c
+                JOIN family f ON f.id = c.document_id
+            ), replacement AS (
+                SELECT newer.id AS new_id, old.id AS old_id, old.similarity
+                FROM passage newer
+                JOIN passage old ON newer.amendment AND NOT old.amendment
+                                AND newer.section <> '' AND starts_with(old.path, newer.path)
+                WHERE old.path = newer.path OR EXISTS (
+                    SELECT 1
+                    FROM passage other
+                    WHERE NOT other.amendment AND other.section <> '' AND NOT starts_with(other.path, newer.path)
+                )
+            ), valid AS (
+                SELECT p.id, p.document_id, p.title, p.section, p.text, p.amendment, p.position,
+                       replaced.similarity IS NOT NULL AS replaces,
+                       greatest(p.similarity, replaced.similarity) AS similarity
+                FROM passage p
+                LEFT JOIN (
+                    SELECT new_id, max(similarity) AS similarity FROM replacement GROUP BY new_id
+                ) replaced ON replaced.new_id = p.id
+                WHERE p.id NOT IN (SELECT old_id FROM replacement)
+            ), ranked AS (
+                SELECT *, row_number() OVER (PARTITION BY document_id ORDER BY similarity DESC, id) AS place
+                FROM valid
+            ), kept AS (
+                SELECT * FROM ranked
+                ORDER BY id = :chunkId DESC, place = 1 DESC, replaces DESC, similarity DESC, id
                 LIMIT :limit
             )
-            SELECT c.id, c.document_id, d.title, c.section, c.content AS text,
-                   c.similarity, c.similarity AS score
-            FROM closest c
-            JOIN knowledge_document d ON d.id = c.document_id
-            ORDER BY c.position
+            SELECT id, document_id, title, section, text, amendment, similarity, similarity AS score
+            FROM kept
+            ORDER BY amendment, document_id, position
             """;
 
     private final JdbcClient jdbc;

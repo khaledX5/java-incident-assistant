@@ -1,5 +1,6 @@
 package io.github.khaledx5.incidentassistant.incident.infrastructure.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.khaledx5.incidentassistant.incident.domain.Alert;
 import io.github.khaledx5.incidentassistant.incident.domain.Evidence;
 import java.util.List;
@@ -19,10 +20,17 @@ record DiagnosisQuestion(AlertFacts alert, List<Source> sources) {
 
     record AlertFacts(String name, String service, String severity, String summary, String description) {}
 
-    record Source(int number, String title, String section, String text) {
+    /** @param amendment true or null, so that nothing is added to the prompt when there is no amendment */
+    record Source(
+            int number,
+            String title,
+            String section,
+            String text,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean amendment) {
 
         private static Source of(int number, Evidence passage) {
-            return new Source(number, passage.title(), passage.section(), passage.text());
+            return new Source(
+                    number, passage.title(), passage.section(), passage.text(), passage.amendment() ? true : null);
         }
     }
 }

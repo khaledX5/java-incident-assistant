@@ -1,6 +1,7 @@
 package io.github.khaledx5.incidentassistant.knowledge.infrastructure.postgres;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import io.github.khaledx5.incidentassistant.PostgresTestConfiguration;
@@ -167,6 +168,137 @@ class PostgresChunkSearchIT {
                 .containsExactly("symptoms", "fix");
     }
 
+    @Test
+    void returnsADocumentWithItsAmendmentsWhicheverWasFound() {
+        store("base", "checkout", chunk(0, "symptoms", 0, 1), chunk(1, "fix", 1, 1));
+        storeAmendment("a-first", "base", chunkIn("Change", 0, "new fix", 1, 0));
+        storeAmendment("b-second", "base", chunkIn("Change", 0, "newer fix", 1, 0));
+        store("other", "checkout", chunk(0, "other document", 1, 0));
+        storeAmendment("c-other", "other", chunkIn("Change", 0, "other fix", 1, 0));
+
+        for (String found : List.of("symptoms", "newer")) {
+            FoundChunk chunk =
+                    search.byWords(found, vector(1, 0), ANY_SERVICE, 1).getFirst();
+            assertThat(search.documentOf(chunk, vector(1, 0), 10))
+                    .extracting(FoundChunk::text, FoundChunk::amendment)
+                    .containsExactly(
+                            tuple("symptoms", false),
+                            tuple("fix", false),
+                            tuple("new fix", true),
+                            tuple("newer fix", true));
+        }
+    }
+
+    /** Leaving it out would present the text it corrects as valid. */
+    @Test
+    void keepsAPassageOfTheAmendmentWhenThereIsNoRoomForAll() {
+        store("base", "checkout", chunk(0, "symptoms", 1, 0), chunk(1, "diagnosis", 1, 0), chunk(2, "fix", 1, 0));
+        storeAmendment("amendment", "base", chunkIn("Change", 0, "new fix", 0, 1), chunkIn("Change", 1, "note", -1, 0));
+        FoundChunk symptoms =
+                search.byWords("symptoms", vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(search.documentOf(symptoms, vector(1, 0), 3))
+                .extracting(FoundChunk::text)
+                .containsExactly("symptoms", "diagnosis", "new fix");
+    }
+
+    /** In the answer evaluation the model repeated the old fix, also when it was told that it is replaced. */
+    @Test
+    void leavesOutTheSectionsThatAnAmendmentWritesAnew() {
+        store(
+                "base",
+                "checkout",
+                chunkIn("Symptoms", 0, "symptoms", 1, 0),
+                chunkIn("Mitigation", 1, "old fix", 1, 0),
+                chunkIn("Mitigation > Later", 2, "old step", 1, 0),
+                chunkIn("Mitigations", 3, "similar name", 1, 0));
+        storeAmendment("amendment", "base", chunkIn("mitigation", 0, "new fix", 0, 1));
+        storeAmendment("later", "base", chunkIn("Mitigation", 0, "newer fix", 0, 1));
+
+        for (String found : List.of("symptoms", "old", "newer")) {
+            FoundChunk chunk =
+                    search.byWords(found, vector(1, 0), ANY_SERVICE, 1).getFirst();
+            assertThat(search.documentOf(chunk, vector(1, 0), 4))
+                    .extracting(FoundChunk::text)
+                    .containsExactly("symptoms", "similar name", "new fix", "newer fix");
+        }
+    }
+
+    /** The old fix is gone by then, so the engineer would get none at all. */
+    @Test
+    void keepsTheNewSectionWhenThereIsNoRoomForAll() {
+        store(
+                "base",
+                "checkout",
+                chunkIn("Symptoms", 0, "symptoms", 1, 0),
+                chunkIn("Diagnosis", 1, "diagnosis", 1, 0),
+                chunkIn("Mitigation", 2, "old fix", 0, 1));
+        storeAmendment(
+                "amendment", "base", chunkIn("Why", 0, "reason", 1, 0), chunkIn("Mitigation", 1, "new fix", 0, 1));
+        FoundChunk symptoms =
+                search.byWords("symptoms", vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(search.documentOf(symptoms, vector(1, 0), 3))
+                .extracting(FoundChunk::text)
+                .containsExactly("symptoms", "reason", "new fix");
+    }
+
+    @Test
+    void doesNotTakeTheTitleOfTheDocumentForASectionThatIsWrittenAnew() {
+        store(
+                "base",
+                "checkout",
+                chunkIn("Disk full > Symptoms", 0, "symptoms", 1, 0),
+                chunkIn("Disk full > Mitigation", 1, "old fix", 1, 0));
+        storeAmendment(
+                "amendment",
+                "base",
+                chunkIn("Disk full", 0, "Changed in June.", 1, 0),
+                chunkIn("Disk full > Mitigation", 1, "new fix", 1, 0));
+        FoundChunk symptoms =
+                search.byWords("symptoms", vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(search.documentOf(symptoms, vector(1, 0), 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("symptoms", "Changed in June.", "new fix");
+    }
+
+    /** Otherwise an alert that only resembled the old section would be refused from then on. */
+    @Test
+    void countsANewSectionAsSimilarAsTheOneItReplaces() {
+        store("base", "checkout", chunkIn("Symptoms", 0, "symptoms", 0, 1), chunkIn("Mitigation", 1, "old fix", 1, 0));
+        storeAmendment("amendment", "base", chunkIn("Mitigation", 0, "new fix", 0, 1));
+        FoundChunk oldFix = search.byWords("old", vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        FoundChunk newFix = search.documentOf(oldFix, vector(1, 0), 10).getLast();
+
+        assertThat(newFix.text()).isEqualTo("new fix");
+        assertThat(newFix.similarity()).isCloseTo(1, within(1e-6));
+    }
+
+    /** Text above the first heading has no name that could say what it replaces. */
+    @Test
+    void replacesNothingWithTextThatHasNoHeading() {
+        store("base", "checkout", chunkIn("", 0, "introduction", 1, 0));
+        storeAmendment("amendment", "base", chunkIn("", 0, "new fix", 0, 1));
+        FoundChunk introduction =
+                search.byWords("introduction", vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(search.documentOf(introduction, vector(1, 0), 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("introduction", "new fix");
+    }
+
+    @Test
+    void findsAnAmendmentWhoseBaseDocumentIsNotIndexedYet() {
+        storeAmendment("amendment", "base", chunkIn("Change", 0, "new fix", 1, 0));
+        FoundChunk fix = search.byMeaning(vector(1, 0), ANY_SERVICE, 1).getFirst();
+
+        assertThat(search.documentOf(fix, vector(1, 0), 10))
+                .extracting(FoundChunk::text)
+                .containsExactly("new fix");
+    }
+
     /** None of these may reach PostgreSQL as search operators. */
     @ParameterizedTest
     @ValueSource(strings = {"the and of", "!!! & | ()", "'; DROP TABLE knowledge_chunk; --", "a:* <-> 'b", "C:\\tmp"})
@@ -183,8 +315,21 @@ class PostgresChunkSearchIT {
                 List.of(chunks));
     }
 
+    private void storeAmendment(String id, String amends, EmbeddedChunk... chunks) {
+        store.replace(
+                new KnowledgeDocument(
+                        id, DocumentType.RUNBOOK, "Title of " + id, "checkout", "content", Optional.of(amends)),
+                Instant.EPOCH,
+                List.of(chunks));
+    }
+
     private static EmbeddedChunk chunk(int position, String text, float x, float y) {
-        return new EmbeddedChunk(new Chunk(position, List.of("Mitigation", "Fix"), text), vector(x, y));
+        return chunkIn("Mitigation > Fix", position, text, x, y);
+    }
+
+    private static EmbeddedChunk chunkIn(String section, int position, String text, float x, float y) {
+        List<String> headings = section.isEmpty() ? List.of() : List.of(section.split(" > "));
+        return new EmbeddedChunk(new Chunk(position, headings, text), vector(x, y));
     }
 
     private static float[] vector(float x, float y) {
